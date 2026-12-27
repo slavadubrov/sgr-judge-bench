@@ -4,21 +4,23 @@ from .core import reference
 from .metrics import classification, source_error_bound, temperature_scale
 
 
+def _by_case(rows, judge, profile):
+    result = {}
+    for row in rows:
+        if row["judge"] == judge and row["profile"] == profile:
+            if row["case_id"] in result:
+                raise ValueError("Duplicate case prediction in cascade replay")
+            result[row["case_id"]] = row
+    return result
+
+
 def replay(rows, frozen):
     outputs = {}
     for task, settings in frozen["policies"].items():
         selected = [r for r in rows if r["phase"] == "test" and r["case"]["task"] == task]
         for name, policy in settings.get("alternatives", {}).items():
-            first = {
-                r["case_id"]: r
-                for r in selected
-                if r["judge"] == policy["front"] and r["profile"] == "P"
-            }
-            second = {
-                r["case_id"]: r
-                for r in selected
-                if r["judge"] == policy["fallback"] and r["profile"] == policy["fallback_profile"]
-            }
+            first = _by_case(selected, policy["front"], "P")
+            second = _by_case(selected, policy["fallback"], policy["fallback_profile"])
             if not first or set(first) != set(second):
                 outputs[task + "/" + name] = {"status": "untested: incomplete paired cohort"}
                 continue

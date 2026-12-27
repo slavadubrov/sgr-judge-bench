@@ -1,5 +1,14 @@
 # Jev versus structured-output LLM judges
 
+![Compare judges on 120 table claims. Evidence, decision, report.](docs/workflow.svg)
+
+With [uv](https://docs.astral.sh/uv/) and Make, run these commands from the repository root. Python 3.14 is the default.
+
+```sh
+make setup
+uv run --locked judge-bench demo --out work/article-demo
+```
+
 An offline companion to **Does bounded semantic evaluation need text generation?** Compare Jev with GPT-5.6 Luna, DeepSeek Flash and GPT-5.6 Terra on the same 120 table claims. Each judge makes **one call**, receives the full source and comparable checking instructions, and produces one of the same two decisions.
 
 Jev returns probabilities through its Choice interface; application code selects the most likely label. The LLMs return a JSON label with reasoning or thinking disabled. Neither path receives a separately generated plan or a prompt written for an individual case.

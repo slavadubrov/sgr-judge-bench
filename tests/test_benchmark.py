@@ -10,6 +10,7 @@ from unittest.mock import patch
 import httpx
 
 from judge_bench.adapters import HTTPJudge, parse_response, price, request_body, usage_of
+from judge_bench.cascades import replay
 from judge_bench.core import DIMENSIONS, InvalidOutput, validate_output, write_json, write_jsonl
 from judge_bench.datasets import deduplicate_train, partition, rag_cases
 from judge_bench.metrics import (
@@ -213,6 +214,13 @@ class Adapters(unittest.TestCase):
 
 
 class DataAndMetrics(unittest.TestCase):
+    def test_duplicate_front_prediction(self):
+        row = {"phase": "test", "case": {"task": "t"}, "case_id": "a", "profile": "P"}
+        policy = {"front": "first", "fallback": "second", "fallback_profile": "P"}
+        rows = [dict(row, judge=j) for j in ("first", "first", "second")]
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            replay(rows, {"policies": {"t": {"alternatives": {"p": policy}}}})
+
     def test_human_spans_include_implicit_true_and_source_join(self):
         source = {
             "source_id": "1",

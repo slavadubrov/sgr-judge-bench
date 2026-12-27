@@ -186,9 +186,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--live", action="store_true", required=True)
     parser.add_argument("--out", default="runs/ragtruth-pilot-1h")
-    parser.add_argument(
-        "--preflight", default="runs/preflight/admission.json"
-    )
+    parser.add_argument("--preflight", default="runs/preflight/admission.json")
     parser.add_argument("--models", default="config/pilot.json")
     parser.add_argument("--location", required=True)
     parser.add_argument("--prior-spend-usd", type=float, required=True)
