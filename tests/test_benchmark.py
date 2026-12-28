@@ -317,10 +317,11 @@ class DataAndMetrics(unittest.TestCase):
                 "prediction": "no",
                 "cost": {"usd": 0.001},
             }
-        ] * 10
-        b = [{"cost": {"usd": 0}}] * 10
+            for _ in range(10)
+        ]
+        b = [{"cost": {"usd": 0}} for _ in range(10)]
         self.assertIsNone(choose_threshold(a, b)["threshold"])
-        b = [{"cost": {"usd": 0.01}}] * 10
+        b = [{"cost": {"usd": 0.01}} for _ in range(10)]
         self.assertEqual(choose_threshold(a, b)["threshold"], 0.5)
 
     def test_paired_bootstrap_identical(self):

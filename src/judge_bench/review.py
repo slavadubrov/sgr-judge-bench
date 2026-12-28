@@ -7,6 +7,55 @@ from pathlib import Path
 from .core import read_jsonl
 
 
+def _case_records(rows, c, primary):
+    records = sorted(
+        (
+            r
+            for r in rows
+            if r["id"] == c["id"] and (primary is None or r["model"] + "/" + r["arm"] in primary)
+        ),
+        key=lambda r: (
+            primary.index(r["model"] + "/" + r["arm"]) if primary else (r["model"], r["arm"])
+        ),
+    )
+    return records
+
+
+def _render_table(parts, i, c):
+    esc = html.escape
+    parts.append(
+        f'<details class="case" data-search="{esc(c["id"] + " " + c["input"]["claim"])}"><summary>{i}. {esc(c["input"]["claim"])} · gold {c["gold"]}</summary><p>{esc(c["id"])} · {esc(c["channel"])}</p><p>{esc(c["input"]["caption"])}</p><div class="scroll"><table><tr>'
+    )
+    parts.extend(
+        "<th>" + esc(h) + "</th>"
+        for h in ["row", *[f"c{i}: {h}" for i, h in enumerate(c["input"]["headers"])]]
+    )
+    parts.append("</tr>")
+    for n, row in enumerate(c["input"]["rows"]):
+        parts.append(
+            "<tr>" + "".join("<td>" + esc(str(v)) + "</td>" for v in [f"r{n}", *row]) + "</tr>"
+        )
+    parts.append(
+        "</table></div><table><tr><th>Model / mode</th><th>Prediction</th><th>Status</th></tr>"
+    )
+
+
+def _render_answers(parts, c, records, label, pretty):
+    esc = html.escape
+    for r in records:
+        color = "ok" if r["status"] == "ok" and r["prediction"] == c["gold"] else "bad"
+        parts.append(
+            f'<tr class="{color}"><td>{label(r["model"] + "/" + r["arm"])}</td><td>{esc(str(r["prediction"]))}</td><td>{esc(r["status"])}</td></tr>'
+        )
+    parts.append("</table>")
+    for r in records:
+        evidence = {k: r[k] for k in ("checks", "assessment", "error", "calls") if k in r}
+        parts.append(
+            f"<details><summary>{label(r['model'] + '/' + r['arm'])} trace</summary><pre>{pretty(evidence)}</pre></details>"
+        )
+    parts.append("</details>")
+
+
 def render(root, out, *, introduction="", primary=None, labels=None):
     root, out = Path(root), Path(out)
     out.mkdir(parents=True, exist_ok=True)
@@ -51,44 +100,9 @@ summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:an
         '<label for="search">Search claims or case IDs</label> <input id="search" type="search"> <span id="count" aria-live="polite"></span>'
     )
     for i, c in enumerate(cases, 1):
-        records = sorted(
-            (
-                r
-                for r in rows
-                if r["id"] == c["id"]
-                and (primary is None or r["model"] + "/" + r["arm"] in primary)
-            ),
-            key=lambda r: (
-                primary.index(r["model"] + "/" + r["arm"]) if primary else (r["model"], r["arm"])
-            ),
-        )
-        parts.append(
-            f'<details class="case" data-search="{esc(c["id"] + " " + c["input"]["claim"])}"><summary>{i}. {esc(c["input"]["claim"])} · gold {c["gold"]}</summary><p>{esc(c["id"])} · {esc(c["channel"])}</p><p>{esc(c["input"]["caption"])}</p><div class="scroll"><table><tr>'
-        )
-        parts.extend(
-            "<th>" + esc(h) + "</th>"
-            for h in ["row", *[f"c{i}: {h}" for i, h in enumerate(c["input"]["headers"])]]
-        )
-        parts.append("</tr>")
-        for n, row in enumerate(c["input"]["rows"]):
-            parts.append(
-                "<tr>" + "".join("<td>" + esc(str(v)) + "</td>" for v in [f"r{n}", *row]) + "</tr>"
-            )
-        parts.append(
-            "</table></div><table><tr><th>Model / mode</th><th>Prediction</th><th>Status</th></tr>"
-        )
-        for r in records:
-            color = "ok" if r["status"] == "ok" and r["prediction"] == c["gold"] else "bad"
-            parts.append(
-                f'<tr class="{color}"><td>{label(r["model"] + "/" + r["arm"])}</td><td>{esc(str(r["prediction"]))}</td><td>{esc(r["status"])}</td></tr>'
-            )
-        parts.append("</table>")
-        for r in records:
-            evidence = {k: r[k] for k in ("checks", "assessment", "error", "calls") if k in r}
-            parts.append(
-                f"<details><summary>{label(r['model'] + '/' + r['arm'])} trace</summary><pre>{pretty(evidence)}</pre></details>"
-            )
-        parts.append("</details>")
+        records = _case_records(rows, c, primary)
+        _render_table(parts, i, c)
+        _render_answers(parts, c, records, label, pretty)
     parts.append("""<script>
 const search = document.getElementById('search');
 search.addEventListener('input', () => {

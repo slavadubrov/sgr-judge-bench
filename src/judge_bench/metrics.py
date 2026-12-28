@@ -173,6 +173,15 @@ def source_error_bound(errors, groups):
     }
 
 
+def _bootstrap_intervals(samples, observed, result):
+    for i, name in enumerate(("macro_f1", "false_pass_rate", "accuracy")):
+        finite = samples[:, i][np.isfinite(samples[:, i])]
+        result[name] = {
+            "difference": float(observed[i]) if np.isfinite(observed[i]) else None,
+            "ci95": np.quantile(finite, [0.025, 0.975]).tolist() if len(finite) else None,
+        }
+
+
 def paired_bootstrap(gold, a, b, groups, labels, resamples=10000):
     unique = sorted(set(groups))
     if not unique:
@@ -207,12 +216,7 @@ def paired_bootstrap(gold, a, b, groups, labels, resamples=10000):
         samples.append(stats(ma[ix].sum(axis=0)) - stats(mb[ix].sum(axis=0)))
     samples = np.asarray(samples)
     result = {"groups": len(unique), "resamples": resamples}
-    for i, name in enumerate(("macro_f1", "false_pass_rate", "accuracy")):
-        finite = samples[:, i][np.isfinite(samples[:, i])]
-        result[name] = {
-            "difference": float(observed[i]) if np.isfinite(observed[i]) else None,
-            "ci95": np.quantile(finite, [0.025, 0.975]).tolist() if len(finite) else None,
-        }
+    _bootstrap_intervals(samples, observed, result)
     # One-sided centered bootstrap null tests at the preregistered NI margins.
     f1_delta, fp_delta = observed[:2]
     result["noninferiority_p"] = (
@@ -235,6 +239,79 @@ def holm(pvalues):
     return adjusted
 
 
+def _routing_quality(rows, fallback, auto):
+    if not all("gold" in r and "prediction" in r for r in fallback):
+        return True
+    gold = [r["gold"] for r in rows]
+    labels = sorted(set(gold))
+    final = [
+        a["prediction"] if use else b["prediction"]
+        for a, b, use in zip(rows, fallback, auto, strict=True)
+    ]
+    base = classification(gold, [r["prediction"] for r in fallback], labels)
+    combined = classification(gold, final, labels)
+    quality_ok = combined["macro_f1"] >= base["macro_f1"] - 0.02
+    if labels == ["no", "yes"]:
+        quality_ok &= combined["false_pass_rate"] <= base["false_pass_rate"] + 0.01
+    return quality_ok
+
+
+def _routing_latency(rows, fallback, auto, row):
+    timing_ok = True
+    if all(r.get("latency_s") is not None for r in rows + fallback):
+        projected = [
+            a["latency_s"] + (0 if use else b["latency_s"])
+            for a, b, use in zip(rows, fallback, auto, strict=True)
+        ]
+        timing_ok = np.quantile(projected, 0.95) <= 1.10 * np.quantile(
+            [r["latency_s"] for r in fallback], 0.95
+        )
+        row["projected_p95_s"] = float(np.quantile(projected, 0.95))
+    return timing_ok
+
+
+def _routing_cost(rows, fallback, auto):
+    costs = [r["cost"]["usd"] for r in rows] + [
+        r["cost"]["usd"] for r, use in zip(fallback, auto, strict=True) if not use
+    ]
+    total = sum(costs) if all(c is not None for c in costs) else None
+    return total
+
+
+def _qualifies(chosen, quality_ok, timing_ok, errors, target, rows, base_cost, total):
+    return bool(
+        chosen
+        and quality_ok
+        and timing_ok
+        and errors / len(chosen) <= target
+        and len(chosen) / len(rows) >= 0.5
+        and base_cost
+        and total is not None
+        and total <= 0.75 * base_cost
+    )
+
+
+def _evaluate_threshold(rows, fallback, threshold, base_cost, target):
+    auto = [r["status"] == "ok" and r.get("confidence", 0) >= threshold for r in rows]
+    chosen = [r for r, use in zip(rows, auto, strict=True) if use]
+    errors = sum(r["prediction"] != r["gold"] for r in chosen)
+    total = _routing_cost(rows, fallback, auto)
+    row = {
+        "threshold": threshold,
+        "coverage": divide(len(chosen), len(rows)),
+        "error": divide(errors, len(chosen)),
+        "cost": total,
+    }
+    quality_ok = _routing_quality(rows, fallback, auto)
+    timing_ok = _routing_latency(rows, fallback, auto, row)
+    row["routing_quality_within_margin"] = bool(quality_ok)
+    row["projected_latency_within_margin"] = bool(timing_ok)
+    row["qualifies"] = _qualifies(
+        chosen, quality_ok, timing_ok, errors, target, rows, base_cost, total
+    )
+    return row
+
+
 def choose_threshold(rows, fallback, *, target=0.02):
     """Rows aligned by case; probabilities must already be calibrated on a separate split."""
     options = []
@@ -244,55 +321,7 @@ def choose_threshold(rows, fallback, *, target=0.02):
         else None
     )
     for threshold in [i / 100 for i in range(50, 100)] + [0.995, 0.999]:
-        auto = [r["status"] == "ok" and r.get("confidence", 0) >= threshold for r in rows]
-        chosen = [r for r, use in zip(rows, auto, strict=True) if use]
-        errors = sum(r["prediction"] != r["gold"] for r in chosen)
-        costs = [r["cost"]["usd"] for r in rows] + [
-            r["cost"]["usd"] for r, use in zip(fallback, auto, strict=True) if not use
-        ]
-        total = sum(costs) if all(c is not None for c in costs) else None
-        row = {
-            "threshold": threshold,
-            "coverage": divide(len(chosen), len(rows)),
-            "error": divide(errors, len(chosen)),
-            "cost": total,
-        }
-        quality_ok, timing_ok = True, True
-        if all("gold" in r and "prediction" in r for r in fallback):
-            labels = sorted({r["gold"] for r in rows})
-            final = [
-                a["prediction"] if use else b["prediction"]
-                for a, b, use in zip(rows, fallback, auto, strict=True)
-            ]
-            base = classification(
-                [r["gold"] for r in rows], [r["prediction"] for r in fallback], labels
-            )
-            combined = classification([r["gold"] for r in rows], final, labels)
-            quality_ok = combined["macro_f1"] >= base["macro_f1"] - 0.02
-            if labels == ["no", "yes"]:
-                quality_ok &= combined["false_pass_rate"] <= base["false_pass_rate"] + 0.01
-        if all(r.get("latency_s") is not None for r in rows + fallback):
-            projected = [
-                a["latency_s"] + (0 if use else b["latency_s"])
-                for a, b, use in zip(rows, fallback, auto, strict=True)
-            ]
-            timing_ok = np.quantile(projected, 0.95) <= 1.10 * np.quantile(
-                [r["latency_s"] for r in fallback], 0.95
-            )
-            row["projected_p95_s"] = float(np.quantile(projected, 0.95))
-        row["routing_quality_within_margin"] = bool(quality_ok)
-        row["projected_latency_within_margin"] = bool(timing_ok)
-        row["qualifies"] = bool(
-            chosen
-            and quality_ok
-            and timing_ok
-            and errors / len(chosen) <= target
-            and len(chosen) / len(rows) >= 0.5
-            and base_cost
-            and total is not None
-            and total <= 0.75 * base_cost
-        )
-        options.append(row)
+        options.append(_evaluate_threshold(rows, fallback, threshold, base_cost, target))
     qualifying = [r for r in options if r["qualifies"]]
     return {
         "threshold": min(qualifying, key=lambda r: (-r["coverage"], r["threshold"]))["threshold"]

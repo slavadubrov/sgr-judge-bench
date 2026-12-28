@@ -3,7 +3,8 @@ name = "jev-judge-bench"
 version = "0.1.0"
 description = "Jev versus one-call structured-output LLM judges"
 requires-python = ">=3.11"
-dependencies = ["httpx>=0.28,<1", "jsonschema>=4.23,<5", "numpy>=2,<3", "scipy>=1.14,<2", "matplotlib>=3.9,<4", "python-dotenv>=1,<2"]
+dependencies = [
+    "pillow","httpx>=0.28,<1", "jsonschema>=4.23,<5", "numpy>=2,<3", "scipy>=1.14,<2", "matplotlib>=3.9,<4", "python-dotenv>=1,<2"]
 
 [project.scripts]
 judge-bench = "judge_bench.cli:main"
@@ -31,3 +32,7 @@ include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml", "uv.lock", 
 
 [tool.uv]
 exclude-newer = "7 days"
+
+# Upstream fix for GHSA-rr9w-vmjp-9cg9. Switch back to PyPI after the fixed release.
+[tool.uv.sources]
+pillow = { git = "https://github.com/python-pillow/Pillow.git", rev = "f1d7ae17507a9131ee5f7599dd045a6ef4d40e08" }
