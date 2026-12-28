@@ -9,6 +9,23 @@ from .report import report
 from .runner import execute, execute_cascade, fit_and_freeze, load_records
 
 
+def _phase_cases(data, cases, phase):
+    if phase == "robustness":
+        return read_jsonl(data / "probes.jsonl")
+    split = "test" if phase in {"repeat", "cascade"} else phase
+    return [c for c in cases if c["split"] == split]
+
+
+def _phase_charge(path):
+    completion = path / "completion.json"
+    if completion.exists():
+        charge = json.loads(completion.read_text())["budget_accounted_usd"]
+    else:
+        _, rows = load_records(path)
+        charge = sum(r["cost"].get("usd") or 0 for r in rows)
+    return charge
+
+
 async def experiment(data, models, admission_path, output, budget, prior_spend, location):
     data, output = Path(data), Path(output)
     output.mkdir(parents=True, exist_ok=True)
@@ -54,9 +71,11 @@ async def experiment(data, models, admission_path, output, budget, prior_spend, 
     for phase in fractions:
         phase_budget = min(budget - spent, allowance * fractions[phase] + carry)
         path = output / phase
+        logical = "repeat" if phase.startswith("repeat-") else phase
+        selected = _phase_cases(data, cases, logical)
         if phase == "cascade":
             await execute_cascade(
-                [c for c in cases if c["split"] == "test"],
+                selected,
                 models,
                 frozen,
                 path,
@@ -64,14 +83,6 @@ async def experiment(data, models, admission_path, output, budget, prior_spend, 
                 location=location,
             )
         else:
-            logical = "repeat" if phase.startswith("repeat-") else phase
-            selected = (
-                read_jsonl(data / "probes.jsonl")
-                if logical == "robustness"
-                else [
-                    c for c in cases if c["split"] == ("test" if logical == "repeat" else logical)
-                ]
-            )
             await execute(
                 selected,
                 models,
@@ -84,12 +95,7 @@ async def experiment(data, models, admission_path, output, budget, prior_spend, 
                 repeat_ids=subsets["repeat_ids"],
                 block=int(phase[-1]) if logical == "repeat" else None,
             )
-        completion = path / "completion.json"
-        if completion.exists():
-            charge = json.loads(completion.read_text())["budget_accounted_usd"]
-        else:
-            _, rows = load_records(path)
-            charge = sum(r["cost"].get("usd") or 0 for r in rows)
+        charge = _phase_charge(path)
         spent += charge
         carry = max(0, phase_budget - charge)
         completed.append(str(path))

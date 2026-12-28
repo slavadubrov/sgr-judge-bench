@@ -107,6 +107,23 @@ def main():
 
         print(build(args.out))
         return
+    if args.command.startswith("tabfact-"):
+        _tabfact_command(parser, args)
+        return
+    if args.command == "prepare":
+        print(json.dumps(prepare(args.out), indent=2))
+        return
+    if args.command == "probes":
+        print(prepare_probes(args.data, args.out))
+        return
+    if args.command == "report":
+        frozen = json.loads(Path(args.freeze).read_text()) if args.freeze else None
+        print(report(args.runs, args.out, frozen=frozen, resamples=args.bootstrap))
+        return
+    _model_command(parser, args)
+
+
+def _tabfact_command(parser, args):
     if args.command == "tabfact-prepare":
         from .tabfact_data import prepare as prepare_tables
 
@@ -145,16 +162,9 @@ def main():
             )
         )
         return
-    if args.command == "prepare":
-        print(json.dumps(prepare(args.out), indent=2))
-        return
-    if args.command == "probes":
-        print(prepare_probes(args.data, args.out))
-        return
-    if args.command == "report":
-        frozen = json.loads(Path(args.freeze).read_text()) if args.freeze else None
-        print(report(args.runs, args.out, frozen=frozen, resamples=args.bootstrap))
-        return
+
+
+def _model_command(parser, args):
     models = load_models(args.models)
     if args.command == "freeze":
         result = fit_and_freeze(args.data, models, args.runs, args.out, args.probes)
@@ -181,6 +191,10 @@ def main():
         )
         return
     holiday = {None: None, "holiday": True, "not-holiday": False}[args.holiday_status]
+    _run_phase(parser, args, models, holiday)
+
+
+def _run_phase(parser, args, models, holiday):
     if args.command == "preflight":
         asyncio.run(
             execute(
@@ -211,6 +225,10 @@ def main():
             )
         )
         return
+    _run_split(parser, args, models, holiday, frozen, cases)
+
+
+def _run_split(parser, args, models, holiday, frozen, cases):
     if args.phase == "repeat" and not args.block:
         parser.error("repeat requires an explicit --block 1, 2 or 3, executed at separate times")
     subset = json.loads((Path(args.data) / "subsets.json").read_text())

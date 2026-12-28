@@ -10,6 +10,7 @@ from unittest.mock import patch
 import httpx
 
 from judge_bench.adapters import HTTPJudge, parse_response, price, request_body, usage_of
+from judge_bench.cascades import replay
 from judge_bench.core import DIMENSIONS, InvalidOutput, validate_output, write_json, write_jsonl
 from judge_bench.datasets import deduplicate_train, partition, rag_cases
 from judge_bench.metrics import (
@@ -213,6 +214,13 @@ class Adapters(unittest.TestCase):
 
 
 class DataAndMetrics(unittest.TestCase):
+    def test_duplicate_front_prediction(self):
+        row = {"phase": "test", "case": {"task": "t"}, "case_id": "a", "profile": "P"}
+        policy = {"front": "first", "fallback": "second", "fallback_profile": "P"}
+        rows = [dict(row, judge=j) for j in ("first", "first", "second")]
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            replay(rows, {"policies": {"t": {"alternatives": {"p": policy}}}})
+
     def test_human_spans_include_implicit_true_and_source_join(self):
         source = {
             "source_id": "1",
@@ -309,10 +317,11 @@ class DataAndMetrics(unittest.TestCase):
                 "prediction": "no",
                 "cost": {"usd": 0.001},
             }
-        ] * 10
-        b = [{"cost": {"usd": 0}}] * 10
+            for _ in range(10)
+        ]
+        b = [{"cost": {"usd": 0}} for _ in range(10)]
         self.assertIsNone(choose_threshold(a, b)["threshold"])
-        b = [{"cost": {"usd": 0.01}}] * 10
+        b = [{"cost": {"usd": 0.01}} for _ in range(10)]
         self.assertEqual(choose_threshold(a, b)["threshold"], 0.5)
 
     def test_paired_bootstrap_identical(self):
