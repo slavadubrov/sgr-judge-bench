@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="484" viewBox="0 0 840 484" role="img" preserveAspectRatio="xMidYMid meet" data-visual-system="byte-diagram-v2" data-theme="light" aria-labelledby="judge-jev-probability-title judge-jev-probability-desc" shape-rendering="geometricPrecision" text-rendering="geometricPrecision">
+<title id="judge-jev-probability-title">All ten errors of Jev are where it was less than 95% sure</title><desc id="judge-jev-probability-desc">120 dots over an axis from 0 to 1, the probability that Jev gave to the label ENTAILED. 43 claims lie at 0.05 or below and 30 at 0.95 or above; all 73 answers are right. The other 47 claims hold all ten errors: five true claims below 0.5 and five false claims above 0.5.</desc>
+<style data-visual-system="byte-diagram-v2">* { animation: none !important; }</style>
+<defs><marker id="judge-jev-probability-arrow-flow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#17211B"/></marker><marker id="judge-jev-probability-arrow-fail" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#F2148E"/></marker></defs>
+<rect width="840" height="484" rx="14" fill="#F7F7F4"/>
+<text x="32" y="48" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="700" fill="#17211B">All ten errors of Jev are where it was less than 95% sure</text><text x="32" y="72" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#59645E">One dot is one claim. Its place is the probability that Jev gave to “the claim is true”.</text>
+<rect x="54" y="100" width="48" height="320" rx="6" fill="#E4F3EA" stroke="none" stroke-width="1.5"/>
+<text x="56" y="442" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#0B6B45">43 claims,</text><text x="56" y="460" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#0B6B45">no error</text>
+<rect x="738" y="100" width="48" height="320" rx="6" fill="#E4F3EA" stroke="none" stroke-width="1.5"/>
+<text x="784" y="442" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#0B6B45" text-anchor="end">30 claims,</text><text x="784" y="460" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#0B6B45" text-anchor="end">no error</text>
+<rect x="90" y="100" width="660" height="320" rx="6" fill="none" stroke="none" stroke-width="1.5"/>
+<text x="420" y="442" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#C50E72" text-anchor="middle">47 claims, 10 errors</text>
+<path d="M54 244H786" fill="none" stroke="#17211B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="103.19999999999999" cy="236" r="3" fill="#F2148E"/>
+<circle cx="132" cy="236" r="3" fill="#F2148E"/>
+<circle cx="132" cy="229" r="3" fill="#F2148E"/>
+<circle cx="304.8" cy="236" r="3" fill="#F2148E"/>
+<circle cx="355.2" cy="236" r="3" fill="#F2148E"/>
+<circle cx="420" cy="236" r="3" fill="#17211B"/>
+<circle cx="420" cy="229" r="3" fill="#17211B"/>
+<circle cx="427.2" cy="236" r="3" fill="#17211B"/>
+<circle cx="434.40000000000003" cy="236" r="3" fill="#17211B"/>
+<circle cx="441.6" cy="236" r="3" fill="#17211B"/>
+<circle cx="484.79999999999995" cy="236" r="3" fill="#17211B"/>
+<circle cx="607.2" cy="236" r="3" fill="#17211B"/>
+<circle cx="607.2" cy="229" r="3" fill="#17211B"/>
+<circle cx="614.4" cy="236" r="3" fill="#17211B"/>
+<circle cx="614.4" cy="229" r="3" fill="#17211B"/>
+<circle cx="628.8000000000001" cy="236" r="3" fill="#17211B"/>
+<circle cx="643.2" cy="236" r="3" fill="#17211B"/>
+<circle cx="643.2" cy="229" r="3" fill="#17211B"/>
+<circle cx="643.2" cy="222" r="3" fill="#17211B"/>
+<circle cx="650.4" cy="236" r="3" fill="#17211B"/>
+<circle cx="664.8" cy="236" r="3" fill="#17211B"/>
+<circle cx="679.2" cy="236" r="3" fill="#17211B"/>
+<circle cx="693.6" cy="236" r="3" fill="#17211B"/>
+<circle cx="700.8" cy="236" r="3" fill="#17211B"/>
+<circle cx="708" cy="236" r="3" fill="#17211B"/>
+<circle cx="715.2" cy="236" r="3" fill="#17211B"/>
+<circle cx="715.2" cy="229" r="3" fill="#17211B"/>
+<circle cx="722.4" cy="236" r="3" fill="#17211B"/>
+<circle cx="736.8" cy="236" r="3" fill="#17211B"/>
+<circle cx="736.8" cy="229" r="3" fill="#17211B"/>
+<circle cx="744" cy="236" r="3" fill="#17211B"/>
+<circle cx="744" cy="229" r="3" fill="#17211B"/>
+<circle cx="751.1999999999999" cy="236" r="3" fill="#17211B"/>
+<circle cx="751.1999999999999" cy="229" r="3" fill="#17211B"/>
+<circle cx="758.4" cy="236" r="3" fill="#17211B"/>
+<circle cx="758.4" cy="229" r="3" fill="#17211B"/>
+<circle cx="758.4" cy="222" r="3" fill="#17211B"/>
+<circle cx="765.6" cy="236" r="3" fill="#17211B"/>
+<circle cx="765.6" cy="229" r="3" fill="#17211B"/>
+<circle cx="765.6" cy="222" r="3" fill="#17211B"/>
+<circle cx="765.6" cy="215" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="236" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="229" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="222" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="215" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="208" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="201" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="194" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="187" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="180" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="173" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="166" r="3" fill="#17211B"/>
+<circle cx="772.8" cy="159" r="3" fill="#17211B"/>
+<circle cx="780" cy="236" r="3" fill="#17211B"/>
+<circle cx="780" cy="229" r="3" fill="#17211B"/>
+<circle cx="780" cy="222" r="3" fill="#17211B"/>
+<circle cx="780" cy="215" r="3" fill="#17211B"/>
+<circle cx="780" cy="208" r="3" fill="#17211B"/>
+<circle cx="780" cy="201" r="3" fill="#17211B"/>
+<circle cx="780" cy="194" r="3" fill="#17211B"/>
+<circle cx="60" cy="252" r="3" fill="#17211B"/>
+<circle cx="60" cy="259" r="3" fill="#17211B"/>
+<circle cx="60" cy="266" r="3" fill="#17211B"/>
+<circle cx="60" cy="273" r="3" fill="#17211B"/>
+<circle cx="60" cy="280" r="3" fill="#17211B"/>
+<circle cx="60" cy="287" r="3" fill="#17211B"/>
+<circle cx="60" cy="294" r="3" fill="#17211B"/>
+<circle cx="60" cy="301" r="3" fill="#17211B"/>
+<circle cx="60" cy="308" r="3" fill="#17211B"/>
+<circle cx="60" cy="315" r="3" fill="#17211B"/>
+<circle cx="60" cy="322" r="3" fill="#17211B"/>
+<circle cx="60" cy="329" r="3" fill="#17211B"/>
+<circle cx="60" cy="336" r="3" fill="#17211B"/>
+<circle cx="60" cy="343" r="3" fill="#17211B"/>
+<circle cx="60" cy="350" r="3" fill="#17211B"/>
+<circle cx="60" cy="357" r="3" fill="#17211B"/>
+<circle cx="60" cy="364" r="3" fill="#17211B"/>
+<circle cx="60" cy="371" r="3" fill="#17211B"/>
+<circle cx="60" cy="378" r="3" fill="#17211B"/>
+<circle cx="60" cy="385" r="3" fill="#17211B"/>
+<circle cx="60" cy="392" r="3" fill="#17211B"/>
+<circle cx="60" cy="399" r="3" fill="#17211B"/>
+<circle cx="67.2" cy="252" r="3" fill="#17211B"/>
+<circle cx="67.2" cy="259" r="3" fill="#17211B"/>
+<circle cx="67.2" cy="266" r="3" fill="#17211B"/>
+<circle cx="67.2" cy="273" r="3" fill="#17211B"/>
+<circle cx="67.2" cy="280" r="3" fill="#17211B"/>
+<circle cx="67.2" cy="287" r="3" fill="#17211B"/>
+<circle cx="67.2" cy="294" r="3" fill="#17211B"/>
+<circle cx="67.2" cy="301" r="3" fill="#17211B"/>
+<circle cx="67.2" cy="308" r="3" fill="#17211B"/>
+<circle cx="67.2" cy="315" r="3" fill="#17211B"/>
+<circle cx="67.2" cy="322" r="3" fill="#17211B"/>
+<circle cx="74.4" cy="252" r="3" fill="#17211B"/>
+<circle cx="74.4" cy="259" r="3" fill="#17211B"/>
+<circle cx="74.4" cy="266" r="3" fill="#17211B"/>
+<circle cx="74.4" cy="273" r="3" fill="#17211B"/>
+<circle cx="74.4" cy="280" r="3" fill="#17211B"/>
+<circle cx="81.6" cy="252" r="3" fill="#17211B"/>
+<circle cx="81.6" cy="259" r="3" fill="#17211B"/>
+<circle cx="88.8" cy="252" r="3" fill="#17211B"/>
+<circle cx="88.8" cy="259" r="3" fill="#17211B"/>
+<circle cx="96" cy="252" r="3" fill="#17211B"/>
+<circle cx="103.19999999999999" cy="252" r="3" fill="#17211B"/>
+<circle cx="110.4" cy="252" r="3" fill="#17211B"/>
+<circle cx="110.4" cy="259" r="3" fill="#17211B"/>
+<circle cx="124.8" cy="252" r="3" fill="#17211B"/>
+<circle cx="139.2" cy="252" r="3" fill="#17211B"/>
+<circle cx="168" cy="252" r="3" fill="#17211B"/>
+<circle cx="204" cy="252" r="3" fill="#17211B"/>
+<circle cx="218.4" cy="252" r="3" fill="#17211B"/>
+<circle cx="232.79999999999998" cy="252" r="3" fill="#17211B"/>
+<circle cx="247.20000000000002" cy="252" r="3" fill="#17211B"/>
+<circle cx="254.4" cy="252" r="3" fill="#17211B"/>
+<circle cx="276" cy="252" r="3" fill="#17211B"/>
+<circle cx="441.6" cy="252" r="3" fill="#F2148E"/>
+<circle cx="513.6" cy="252" r="3" fill="#F2148E"/>
+<circle cx="513.6" cy="259" r="3" fill="#F2148E"/>
+<circle cx="621.6" cy="252" r="3" fill="#F2148E"/>
+<circle cx="636" cy="252" r="3" fill="#F2148E"/>
+<text x="420" y="128" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#17211B" text-anchor="middle">the 60 true claims</text>
+<text x="420" y="380" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#17211B" text-anchor="middle">the 60 false claims</text>
+<path d="M60 240v8" fill="none" stroke="#17211B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M240 240v8" fill="none" stroke="#17211B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M420 240v8" fill="none" stroke="#17211B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M600 240v8" fill="none" stroke="#17211B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M780 240v8" fill="none" stroke="#17211B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68" y="232" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="middle">0</text>
+<text x="772" y="266" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="middle">1</text>
+<text x="240" y="266" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="middle">0.25</text>
+<text x="412" y="266" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="end">0.50</text>
+<text x="592" y="266" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#59645E" text-anchor="end">0.75</text>
+<text x="232.79999999999998" y="176" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#C50E72" text-anchor="middle">true claims that</text><text x="232.79999999999998" y="193" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#C50E72" text-anchor="middle">Jev rejects</text>
+<text x="542.4000000000001" y="300" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#C50E72" text-anchor="middle">false claims that</text><text x="542.4000000000001" y="317" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#C50E72" text-anchor="middle">Jev accepts</text>
+</svg>

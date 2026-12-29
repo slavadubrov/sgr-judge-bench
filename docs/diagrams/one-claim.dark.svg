@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="660" viewBox="0 0 840 660" role="img" preserveAspectRatio="xMidYMid meet" data-visual-system="byte-diagram-v2" data-theme="dark" aria-labelledby="judge-one-claim-title judge-one-claim-desc" shape-rendering="geometricPrecision" text-rendering="geometricPrecision">
+<title id="judge-one-claim-title">One claim, one table, three ways to judge it</title><desc id="judge-one-claim-desc">The claim says that only three of the matches took place at Brisbane Cricket Ground. The table has five matches, one of them there. Jev reads the whole table and returns the probabilities 0.02 for ENTAILED and 0.98 for REFUTED; code takes the higher one, which is right, in 0.30 seconds. DeepSeek Flash with one call returns the label ENTAILED without a reason, which is wrong, in 0.69 seconds. DeepSeek Flash with two calls first writes the check: how many matches took place at Brisbane Cricket Ground, column c3. Code cuts the table to this column. The second call answers: only one match, cell r0:c3, not three. The result REFUTED is right and takes 2.80 seconds.</desc>
+<style data-visual-system="byte-diagram-v2">* { animation: none !important; }</style>
+<defs><marker id="judge-one-claim-arrow-flow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#EDF5F0"/></marker><marker id="judge-one-claim-arrow-fail" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10Z" fill="#FF6FB6"/></marker></defs>
+<rect width="840" height="660" rx="14" fill="#0C1210"/>
+<text x="32" y="48" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="20" font-weight="700" fill="#EDF5F0">One claim, one table, three ways to judge it</text><text x="32" y="72" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="400" fill="#A8B8AF">Claim: “only three of the matches took place at brisbane cricket ground”. The correct answer is REFUTED.</text>
+<rect x="32" y="94" width="776" height="141" rx="8" fill="#141D19" stroke="#2B3B33" stroke-width="1"/>
+<path d="M32 120h776" fill="none" stroke="#2B3B33" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="72" y="112" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#A8B8AF">c0</text>
+<text x="94" y="112" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF">date</text>
+<text x="218" y="112" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#A8B8AF">c1</text>
+<text x="240" y="112" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF">home captain</text>
+<text x="338" y="112" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#A8B8AF">c2</text>
+<text x="360" y="112" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF">away captain</text>
+<text x="458" y="112" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#A8B8AF">c3</text>
+<text x="480" y="112" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF">venue</text>
+<text x="644" y="112" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#A8B8AF">c4</text>
+<text x="666" y="112" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF">result</text>
+<rect x="451" y="122" width="178" height="20" rx="4" fill="#13251C" stroke="#71D6A8" stroke-width="1.5"/>
+<text x="42" y="136" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#A8B8AF">r0</text>
+<text x="72" y="136" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">22–26 nov 1996</text>
+<text x="218" y="136" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">mark taylor</text>
+<text x="338" y="136" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">courtney walsh</text>
+<text x="458" y="136" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="600" fill="#EDF5F0">brisbane cricket ground</text>
+<text x="644" y="136" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">aus by 123 runs</text>
+<text x="42" y="159" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#A8B8AF">r1</text>
+<text x="72" y="159" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">29 nov–3 dec 1996</text>
+<text x="218" y="159" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">mark taylor</text>
+<text x="338" y="159" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">courtney walsh</text>
+<text x="458" y="159" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">sydney cricket ground</text>
+<text x="644" y="159" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">aus by 124 runs</text>
+<text x="42" y="182" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#A8B8AF">r2</text>
+<text x="72" y="182" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">26–28 dec 1996</text>
+<text x="218" y="182" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">mark taylor</text>
+<text x="338" y="182" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">courtney walsh</text>
+<text x="458" y="182" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">melbourne cricket ground</text>
+<text x="644" y="182" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">wi by 6 wkts</text>
+<text x="42" y="205" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#A8B8AF">r3</text>
+<text x="72" y="205" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">25–28 jan 1997</text>
+<text x="218" y="205" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">mark taylor</text>
+<text x="338" y="205" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">courtney walsh</text>
+<text x="458" y="205" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">adelaide oval</text>
+<text x="644" y="205" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">aus by inns&amp;183 runs</text>
+<text x="42" y="228" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#A8B8AF">r4</text>
+<text x="72" y="228" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">1–3 feb 1997</text>
+<text x="218" y="228" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">mark taylor</text>
+<text x="338" y="228" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">courtney walsh</text>
+<text x="458" y="228" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">waca ground</text>
+<text x="644" y="228" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">wi by 10 wkts</text>
+<text x="32" y="266" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#EDF5F0">Jev, one call</text>
+<text x="270" y="266" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#EDF5F0">DeepSeek Flash, one call</text>
+<text x="508" y="266" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="15" font-weight="600" fill="#EDF5F0">DeepSeek Flash, two calls (SGR)</text>
+<rect x="32" y="292" width="214" height="56" rx="10" fill="#EDF5F0" stroke="#EDF5F0" stroke-width="1.5"/><text x="139" y="314.8" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#0C1210" text-anchor="middle">reads the whole table,</text><text x="139" y="334.8" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#0C1210" text-anchor="middle">returns two probabilities</text>
+<rect x="119" y="408" width="40" height="4" fill="none" stroke="none"/>
+<path d="M139 348V404" fill="none" stroke="#EDF5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#judge-one-claim-arrow-flow)"/>
+<text x="32" y="430" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#EDF5F0">ENTAILED</text>
+<rect x="114" y="418" width="92" height="15" rx="3" fill="#141D19" stroke="#2B3B33" stroke-width="1"/>
+<rect x="114" y="418" width="2" height="15" rx="3" fill="#EDF5F0" stroke="#EDF5F0" stroke-width="1"/>
+<text x="246" y="430" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#EDF5F0" text-anchor="end">0.02</text>
+<text x="32" y="458" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#EDF5F0">REFUTED</text>
+<rect x="114" y="446" width="92" height="15" rx="3" fill="#141D19" stroke="#2B3B33" stroke-width="1"/>
+<rect x="114" y="446" width="90.16" height="15" rx="3" fill="#EDF5F0" stroke="#EDF5F0" stroke-width="1"/>
+<text x="246" y="458" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#EDF5F0" text-anchor="end">0.98</text>
+<path d="M139 474V500" fill="none" stroke="#EDF5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#judge-one-claim-arrow-flow)"/>
+<rect x="32" y="504" width="214" height="34" rx="10" fill="#141D19" stroke="#EDF5F0" stroke-width="1.5"/><text x="139" y="525.8" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#EDF5F0" text-anchor="middle">code takes the higher one</text>
+<path d="M139 538V584" fill="none" stroke="#EDF5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#judge-one-claim-arrow-flow)"/>
+<rect x="32" y="588" width="214" height="40" rx="8" fill="#141D19" stroke="#71D6A8" stroke-width="1.5"/>
+<path d="M47 608l4 5l7 -10" fill="none" stroke="#71D6A8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="68" y="613" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#71D6A8">REFUTED</text>
+<text x="232" y="613" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0" text-anchor="end">0.30 s</text>
+<rect x="270" y="292" width="214" height="56" rx="10" fill="#EDF5F0" stroke="#EDF5F0" stroke-width="1.5"/><text x="377" y="314.8" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#0C1210" text-anchor="middle">reads the whole table,</text><text x="377" y="334.8" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#0C1210" text-anchor="middle">returns one label</text>
+<rect x="357" y="408" width="40" height="4" fill="none" stroke="none"/>
+<path d="M377 348V404" fill="none" stroke="#EDF5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#judge-one-claim-arrow-flow)"/>
+<text x="377" y="430" font-family="IBM Plex Mono, ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" font-weight="600" fill="#EDF5F0" text-anchor="middle">{"label": "ENTAILED"}</text>
+<text x="377" y="458" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#A8B8AF" text-anchor="middle">without a reason</text>
+<path d="M377 474V584" fill="none" stroke="#EDF5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#judge-one-claim-arrow-flow)"/>
+<rect x="270" y="588" width="214" height="40" rx="8" fill="#2B1622" stroke="#FF6FB6" stroke-width="2.5"/>
+<path d="M285 603l10 10M295 603l-10 10" fill="none" stroke="#FF6FB6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="306" y="613" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#FF6FB6">ENTAILED</text>
+<text x="470" y="613" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0" text-anchor="end">0.69 s</text>
+<rect x="508" y="292" width="300" height="56" rx="10" fill="#EDF5F0" stroke="#EDF5F0" stroke-width="1.5"/><text x="658" y="324.8" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#0C1210" text-anchor="middle">writes the checks</text>
+<path d="M532 348V400" fill="none" stroke="#EDF5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#judge-one-claim-arrow-flow)"/>
+<text x="546" y="367" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">“How many matches in the table took</text><text x="546" y="385" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">place at Brisbane Cricket Ground?” c3</text>
+<rect x="508" y="404" width="300" height="34" rx="10" fill="#141D19" stroke="#EDF5F0" stroke-width="1.5"/><text x="658" y="425.8" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#EDF5F0" text-anchor="middle">code cuts the table to column c3</text>
+<path d="M532 438V460" fill="none" stroke="#EDF5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#judge-one-claim-arrow-flow)"/>
+<rect x="508" y="464" width="300" height="44" rx="10" fill="#EDF5F0" stroke="#EDF5F0" stroke-width="1.5"/><text x="658" y="490.8" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#0C1210" text-anchor="middle">answers each check and cites cells</text>
+<path d="M532 508V584" fill="none" stroke="#EDF5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#judge-one-claim-arrow-flow)"/>
+<text x="546" y="528" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">“Only one match took place at Brisbane</text><text x="546" y="546" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">Cricket Ground (r0:c3), not three.”</text><text x="546" y="564" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0">One check fails, so the claim is REFUTED.</text>
+<rect x="508" y="588" width="300" height="40" rx="8" fill="#141D19" stroke="#71D6A8" stroke-width="1.5"/>
+<path d="M523 608l4 5l7 -10" fill="none" stroke="#71D6A8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="544" y="613" font-family="Space Grotesk, IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="14" font-weight="600" fill="#71D6A8">REFUTED</text>
+<text x="794" y="613" font-family="IBM Plex Sans, ui-sans-serif, system-ui, sans-serif" font-size="13" font-weight="400" fill="#EDF5F0" text-anchor="end">2.80 s</text>
+<path d="M228 235V288" fill="none" stroke="#EDF5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#judge-one-claim-arrow-flow)"/>
+<path d="M466 235V288" fill="none" stroke="#EDF5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#judge-one-claim-arrow-flow)"/>
+<path d="M790 235V288" fill="none" stroke="#EDF5F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#judge-one-claim-arrow-flow)"/>
+</svg>

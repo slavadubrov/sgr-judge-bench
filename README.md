@@ -1,88 +1,97 @@
-# Jev versus structured-output LLM judges
+# sgr-judge-bench
 
-![Compare judges on 120 table claims. Evidence, decision, report.](docs/workflow.svg)
+Four models decided whether 120 claims about Wikipedia tables are true. This repository holds their recorded answers, prices and times. You can open every claim and compute the scores again without a network or an API key.
 
-The lockfile pins the [Pillow security fix](https://github.com/python-pillow/Pillow/commit/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08) until a patched wheel is available. Install Git, a C compiler and the JPEG and zlib development headers before running uv. On Ubuntu, run `sudo apt install git build-essential libjpeg-dev zlib1g-dev`. On macOS, install the Xcode command line tools and run `brew install jpeg-turbo`.
+It is for engineers who choose a model as an automatic judge. The question behind it: is a small model that returns only probabilities enough, or do you need a language model, and does a second call help?
 
-With [uv](https://docs.astral.sh/uv/) and Make, run these commands from the repository root. Python 3.14 is the default.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/one-claim.dark.svg">
+  <img alt="The claim says that only three of the matches took place at Brisbane Cricket Ground. The table shows one. Jev returns the probability 0.98 for REFUTED, which is right. DeepSeek Flash with one call returns ENTAILED, which is wrong. With two calls it first writes a check, then counts the matches in the venue column and returns REFUTED." src="docs/diagrams/one-claim.svg" width="840">
+</picture>
+
+- **Jev** (`typesafe/jev-1.13`) returns a probability for each label and no text. Code takes the higher one.
+- **One call**: a language model reads the claim and the table and returns a JSON label. Its reasoning mode is off.
+- **Two calls, SGR** (schema-guided reasoning): the first call writes checks and names the columns for each check. Code cuts the table to these columns. The second call answers each check and cites cells. Code verifies that the cells exist and computes the label: one refuted check refutes the claim.
+
+ENTAILED means that the claim follows from the table. REFUTED means that it is false.
+
+## Open the recorded run
+
+You need [uv](https://docs.astral.sh/uv/) and Make.
 
 ```sh
 make setup
-uv run --locked judge-bench demo --out work/article-demo
+make demo
+open work/demo/review.html   # Linux: xdg-open
 ```
 
-An offline companion to **Does bounded semantic evaluation need text generation?** Compare Jev with GPT-5.6 Luna, DeepSeek Flash and GPT-5.6 Terra on the same 120 table claims. Each judge makes **one call**, receives the full source and comparable checking instructions, and produces one of the same two decisions.
+The page lists the 120 claims with their full tables and the answer of each one-call judge. It has a search field. The same folder has the prompts, the scores and all 840 answers as files.
 
-Jev returns probabilities through its Choice interface; application code selects the most likely label. The LLMs return a JSON label with reasoning or thinking disabled. Neither path receives a separately generated plan or a prompt written for an individual case.
+## Results
 
-## Run the demo
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/all-840-decisions.dark.svg">
+  <img alt="Seven rows with 120 claims each. DeepSeek Flash with one call wrongly rejects 17 true claims, Luna 13. With two calls they reject 3 and 2." src="docs/diagrams/all-840-decisions.svg" width="840">
+</picture>
 
-Requires Python 3.11+ and [uv](https://docs.astral.sh/uv/):
+- The two cheap language models with one call make most of their errors in one direction. They reject true claims: 17 of 20 errors of DeepSeek Flash and 13 of 18 errors of Luna.
+- A second call lifts DeepSeek Flash from 100 to 114 right answers. Terra with two calls reaches the same number at 22 times the price.
+- Jev is the cheapest and the fastest judge. It has more right answers than the cheap models with one call.
+
+| Judge | Calls | Right of 120 | Jev minus this judge, percentage points [95% interval] | USD per 1,000 claims | Median / p95 time |
+|---|---:|---:|---:|---:|---:|
+| Jev 1.13 | 1 | 110 | | 0.093 | 0.35 / 0.51 s |
+| DeepSeek Flash | 1 | 100 | +8.3 [+1.7, +15.0] | 0.169 | 0.74 / 1.04 s |
+| DeepSeek Flash | 2 | 114 | −3.3 [−9.2, +2.5] | 0.359 | 2.44 / 3.37 s |
+| GPT-5.6 Luna | 1 | 102 | +6.7 [+0.8, +12.5] | 0.326–0.340 | 1.08 / 1.50 s |
+| GPT-5.6 Luna | 2 | 111 | −0.8 [−6.7, +5.0] | 0.828–0.864 | 2.98 / 4.40 s |
+| GPT-5.6 Terra | 1 | 112 | −1.7 [−6.7, +3.3] | 3.256–3.404 | 1.10 / 1.35 s |
+| GPT-5.6 Terra | 2 | 114 | −3.3 [−8.3, +0.8] | 7.715–8.103 | 3.37 / 4.67 s |
+
+An interval that contains zero means that 120 claims are too few to say which judge is better.
+
+## What a probability is good for
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagrams/jev-probability.dark.svg">
+  <img alt="120 dots over the probability that Jev gave to the label ENTAILED. All 73 claims at 0.05 or below and at 0.95 or above are right. The 47 claims between them hold all ten errors." src="docs/diagrams/jev-probability.svg" width="840">
+</picture>
+
+Jev was at least 95% sure on 73 claims, and all 73 answers are right. A system could accept such answers and send the other 47 claims to a second judge. This rule is an idea and not a result: the 95% limit was chosen after the answers were known.
+
+## Limits
+
+- The sample was used before in this work. Treat the numbers as a first look and not as a final test.
+- One kind of input: a claim and one table. The result says nothing about long answers or several documents.
+- Some labels may be wrong. All seven configurations miss the same two claims.
+- Prices are tokens times the tariff of 20 September 2026. Jev ran at another time than the language models.
+- DeepSeek now serves a newer model under the name `deepseek-flash`. A new run will give other answers.
+
+[docs/method.md](docs/method.md) describes the sample, the settings of each model, the scoring rules and the scripts.
+
+## Run the judges yourself
+
+Copy `.env.example` to `.env` and set `OPENROUTER_API_KEY` and `DEEPSEEK_API_KEY`. Then test the keys with three small claims, and run all 120:
 
 ```sh
-uv sync --frozen
-uv run --frozen judge-bench demo --out work/article-demo
+uv run --locked judge-bench run --live --canaries --out work/keys --budget-usd 1
+uv run --locked judge-bench run --live --cases work/demo/cases.json --out work/run --budget-usd 5
 ```
 
-Open `work/article-demo/review.html`. The page shows the four judges, paired accuracy comparisons, their frozen instructions and all 120 searchable claims with full source tables and recorded answers. It runs without API keys, network requests or paid inference. Choose a new output directory; existing output is never overwritten.
+The full run cost USD 1.60 at the recorded prices. Before each call the program holds back the highest possible price of that call, so the limit must be higher than the real price. It saves every answer at once. `uv run --locked judge-bench report --run work/run` scores an interrupted run.
 
-## What the judges evaluate
-
-[TabFact](https://github.com/wenhuchen/Table-Fact-Checking) contains human-written claims about Wikipedia tables. Each case supplies the table's caption, columns and rows, plus one claim. The judge checks the claim using only that evidence and chooses:
-
-- **ENTAILED:** the entire claim follows from the table and caption.
-- **REFUTED:** the claim is false according to that source.
-
-There is no unknown class. The reference label is used for scoring and never sent to the model. Claims can require a lookup, counting rows, comparing values or checking several conditions together. This gives both interfaces bounded, inspectable evidence without requiring generated explanations. It does not test every kind of evaluation, such as checking a long answer against several documents.
-
-For example, an actual claim says Ian Woosnam placed higher than both Craig Parry and Gordon Brand, Jnr. The relevant rows show Woosnam and Brand tied third, with Parry tied ninth. The claim is **REFUTED** because Woosnam did not place higher than Brand. Jev accepts it with probability 0.80; all three LLM judges reject it. The demo includes the complete table and all predictions, including mistakes.
-
-## Recorded comparison
-
-Recorded September 20, 2026: 120 distinct tables, with 60 ENTAILED and 60 REFUTED claims; 50 simple and 70 complex cases. The LLM calls were interleaved, while Jev ran separately. There were no retries or output repairs.
-
-| Judge | Correct / 120 | Valid / 120 | Estimated USD / 1,000 | Median / p95 service seconds |
-|---|---:|---:|---:|---:|
-| Jev 1.13 | 110 | 120 | $0.093 | 0.35 / 0.51 |
-| GPT-5.6 Luna | 102 | 120 | $0.326–0.340 | 1.08 / 1.50 |
-| DeepSeek Flash | 100 | 120 | $0.169 | 0.74 / 1.04 |
-| GPT-5.6 Terra | 112 | 120 | $3.256–3.404 | 1.10 / 1.35 |
-
-Jev has eight more correct answers than Luna and ten more than DeepSeek, with two fewer than Terra. The exploratory paired 95% bootstrap intervals for Jev's accuracy difference are +0.83 to +12.50 percentage points against Luna, +1.67 to +15.00 against DeepSeek, and −6.67 to +3.33 against Terra. These use 10,000 table-level resamples without adjustment for multiple comparisons. The Terra interval establishes neither superiority nor equivalence.
-
-Jev is about 2.1× faster and 1.8× cheaper than DeepSeek on this run, but the absolute saving is only about $77 per million evaluations. Quality, latency needs and integration costs still determine whether switching is worthwhile. No replacement cascade was evaluated.
-
-### Model settings
-
-| Judge | Recorded identity | Output settings |
-|---|---|---|
-| Jev | Requested `typesafe/jev-1.13`; returned `typesafe/jev-1.13-20260917` | Native Choice through OpenRouter |
-| Luna | `openai/gpt-5.6-luna` | OpenAI provider through OpenRouter, no fallback; strict JSON Schema; reasoning `none` |
-| DeepSeek Flash | `deepseek-flash`, documented as DeepSeek-V4.1-Flash | First-party API; JSON-object mode and local validation; thinking disabled |
-| Terra | `openai/gpt-5.6-terra` | OpenAI provider through OpenRouter, no fallback; strict JSON Schema; reasoning `none` |
-
-The prompts share the task, interpretation rules and intended checking procedure, with wording adapted to each API. Equal call count does not mean equal internal computation. The LLM aliases do not pin immutable weights.
-
-### Limits
-
-The cohort had already been observed, so these are exploratory results rather than a fresh holdout. Public-data exposure during training is unknown. Reference labels remain unchanged, including suspected ambiguities. All four configurations returned valid responses, but 120 successful calls do not establish production reliability.
-
-Costs apply recorded tariffs to observed usage, not invoices. Ranges reflect cache-accounting uncertainty. Service latency excludes queues; execution time and provider routes differ. These measurements describe this run, not guaranteed deployment performance.
-
-## Evidence and reproducibility
-
-The demo recomputes scores with the same scorer used for live runs. Its page and report focus on 480 evaluations from the four one-call configurations. The bundled archive and machine-readable exports preserve the complete experiment, including additional workflows outside this comparison: 840 evaluations and 1,200 calls. No predictions, failures or measured results have been removed from those exports.
-
-The output includes `report.md`, `summary.json`, `jev-comparison.json`, `prompts.json`, `predictions.csv`, `cases.json` and provenance. The records allow scores, estimated costs and service times to be recomputed. The compact archive omits raw HTTP and provider request identifiers; the offline replay reproduces scoring, not the complete HTTP-level audit.
-
-The dataset excerpt retains source URLs and the upstream [MIT license](src/judge_bench/TABFACT_LICENSE.txt). Benchmark code is MIT licensed separately. Inspect `judge-bench --help` and the implementation before any new live run; live mode requires explicit opt-in, API keys and a budget.
+To judge with other models, copy `config/article.json`, change the entries and pass the file with `--models`. To judge other claims, write a file like `work/demo/cases.json`.
 
 ## Development
 
-```sh
-uv run --frozen ruff check .
-uv run --frozen python scripts/check_public_artifacts.py
-uv run --frozen python -m unittest discover -s tests -q
-```
+`make help` lists the targets. `make check` runs Ruff, Pyrefly, Skylos, the tests and a search for private data in the committed files. The tests need no network.
 
-Tests and the packaged demo run offline. The existing experimental implementations remain available in the source.
+| Path | Content |
+|---|---|
+| `src/judge_bench/sgr.py` | prompts, schemas and the rules that combine the checks |
+| `src/judge_bench/tabfact.py`, `adapters.py` | live runs, budget, requests to the providers |
+| `src/judge_bench/score.py` | scores and intervals |
+| `results/current/` | scores and answers of the recorded run |
+| `src/judge_bench/groundedness/` | an older experiment on RAGTruth and ANLI without published results |
+
+The code has the [MIT license](LICENSE). The tables and claims come from [TabFact](https://github.com/wenhuchen/Table-Fact-Checking) and have [its MIT license](src/judge_bench/TABFACT_LICENSE.txt).
