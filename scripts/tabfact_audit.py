@@ -26,15 +26,12 @@ def audit(root):
     cases = json.loads((root / "cases.json").read_text())
     case_by_id = {c["id"]: c for c in cases}
     assert digest(cases) == manifest["case_sha256"]
-    assert (
-        digest(
-            {
-                p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                for p in sorted((root / "source").glob("*.py"))
-            }
-        )
-        == manifest["code_hash"]
-    )
+    source = root / "source"
+    hashes = {
+        str(p.relative_to(source)): hashlib.sha256(p.read_bytes()).hexdigest()
+        for p in sorted(source.rglob("*.py"))
+    }
+    assert digest(hashes) == manifest["code_hash"]
     records = read_jsonl(root / "records.jsonl")
     calls_list = read_jsonl(root / "calls.jsonl")
     calls = {c["call_id"]: c for c in calls_list}

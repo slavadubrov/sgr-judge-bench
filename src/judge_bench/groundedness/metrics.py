@@ -8,7 +8,7 @@ import numpy as np
 from scipy.optimize import minimize_scalar
 from scipy.stats import beta
 
-from .core import SEED
+from ..core import SEED
 
 
 def divide(a, b):
@@ -256,18 +256,14 @@ def _routing_quality(rows, fallback, auto):
     return quality_ok
 
 
-def _routing_latency(rows, fallback, auto, row):
-    timing_ok = True
-    if all(r.get("latency_s") is not None for r in rows + fallback):
-        projected = [
-            a["latency_s"] + (0 if use else b["latency_s"])
-            for a, b, use in zip(rows, fallback, auto, strict=True)
-        ]
-        timing_ok = np.quantile(projected, 0.95) <= 1.10 * np.quantile(
-            [r["latency_s"] for r in fallback], 0.95
-        )
-        row["projected_p95_s"] = float(np.quantile(projected, 0.95))
-    return timing_ok
+def _projected_latencies(rows, fallback, auto):
+    """Seconds for each case when the second judge runs only where it is needed."""
+    if any(r.get("latency_s") is None for r in rows + fallback):
+        return None
+    return [
+        a["latency_s"] + (0 if use else b["latency_s"])
+        for a, b, use in zip(rows, fallback, auto, strict=True)
+    ]
 
 
 def _routing_cost(rows, fallback, auto):
@@ -303,7 +299,11 @@ def _evaluate_threshold(rows, fallback, threshold, base_cost, target):
         "cost": total,
     }
     quality_ok = _routing_quality(rows, fallback, auto)
-    timing_ok = _routing_latency(rows, fallback, auto, row)
+    projected, timing_ok = _projected_latencies(rows, fallback, auto), True
+    if projected:
+        row["projected_p95_s"] = float(np.quantile(projected, 0.95))
+        fallback_p95 = np.quantile([r["latency_s"] for r in fallback], 0.95)
+        timing_ok = row["projected_p95_s"] <= 1.10 * fallback_p95
     row["routing_quality_within_margin"] = bool(quality_ok)
     row["projected_latency_within_margin"] = bool(timing_ok)
     row["qualifies"] = _qualifies(

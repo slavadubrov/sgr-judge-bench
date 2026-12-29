@@ -1,1 +1,1 @@
-"""Groundedness benchmark. Live calls require an explicit CLI command."""
+"""Judges that decide whether a claim follows from a table, and their recorded answers."""

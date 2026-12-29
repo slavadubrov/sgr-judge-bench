@@ -10,10 +10,17 @@ from unittest.mock import patch
 import httpx
 
 from judge_bench.adapters import HTTPJudge, parse_response, price, request_body, usage_of
-from judge_bench.cascades import replay
-from judge_bench.core import DIMENSIONS, InvalidOutput, validate_output, write_json, write_jsonl
-from judge_bench.datasets import deduplicate_train, partition, rag_cases
-from judge_bench.metrics import (
+from judge_bench.core import (
+    DIMENSIONS,
+    InvalidOutput,
+    load_models,
+    validate_output,
+    write_json,
+    write_jsonl,
+)
+from judge_bench.groundedness.cascades import replay
+from judge_bench.groundedness.datasets import deduplicate_train, partition, rag_cases
+from judge_bench.groundedness.metrics import (
     calibration,
     choose_threshold,
     classification,
@@ -22,10 +29,10 @@ from judge_bench.metrics import (
     source_error_bound,
     temperature_scale,
 )
-from judge_bench.runner import canaries, load_models, load_records, make_plan
+from judge_bench.groundedness.runner import canaries, load_records, make_plan
 
 ROOT = Path(__file__).resolve().parents[1]
-MODELS = load_models(ROOT / "config/models.json")
+MODELS = load_models(ROOT / "config/groundedness/models.json")
 
 
 class Adapters(unittest.TestCase):
@@ -348,13 +355,20 @@ class DataAndMetrics(unittest.TestCase):
             self.assertTrue(all(r["status"] == "not_attempted" for r in rows))
 
 
-if __name__ == "__main__":
-    unittest.main()
+class RunnerTestCase(unittest.TestCase):
+    """The runner saves answers in a cache folder. Tests must not use the one of the repository."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        cache = patch("judge_bench.groundedness.runner.CACHE_DIR", Path(folder.name))
+        cache.start()
+        self.addCleanup(cache.stop)
 
 
-class RunnerIntegration(unittest.TestCase):
+class RunnerIntegration(RunnerTestCase):
     def test_provider_concurrency_and_raw_plan_coverage(self):
-        from judge_bench.runner import execute
+        from judge_bench.groundedness.runner import execute
 
         async def run():
             active = {}
@@ -385,7 +399,10 @@ class RunnerIntegration(unittest.TestCase):
 
             models = {name: MODELS[name] for name in ["deepseek-json", "deepseek-strict", "jev"]}
             with tempfile.TemporaryDirectory() as root:
-                with patch("judge_bench.runner.HTTPJudge", StubJudge), patch("builtins.print"):
+                with (
+                    patch("judge_bench.groundedness.runner.HTTPJudge", StubJudge),
+                    patch("builtins.print"),
+                ):
                     await execute(
                         canaries(),
                         models,
@@ -404,7 +421,7 @@ class RunnerIntegration(unittest.TestCase):
         asyncio.run(run())
 
     def test_report_includes_failures_and_generates_artifacts(self):
-        from judge_bench.report import report
+        from judge_bench.groundedness.report import report
 
         with tempfile.TemporaryDirectory() as root:
             root = Path(root)
@@ -456,11 +473,10 @@ class RunnerIntegration(unittest.TestCase):
         self.assertEqual(count, 4)
 
 
-class FullWorkflow(unittest.TestCase):
+class FullWorkflow(RunnerTestCase):
     def test_budgeted_workflow_offline(self):
-        from judge_bench.core import digest
-        from judge_bench.experiment import experiment
-        from judge_bench.runner import code_hash
+        from judge_bench.core import code_hash, digest
+        from judge_bench.groundedness.experiment import experiment
 
         async def run():
             class Stub:
@@ -527,7 +543,10 @@ class FullWorkflow(unittest.TestCase):
                         "code_hash": code_hash(),
                     },
                 )
-                with patch("judge_bench.runner.HTTPJudge", Stub), patch("builtins.print"):
+                with (
+                    patch("judge_bench.groundedness.runner.HTTPJudge", Stub),
+                    patch("builtins.print"),
+                ):
                     result = await experiment(
                         root / "data",
                         models,
@@ -543,3 +562,7 @@ class FullWorkflow(unittest.TestCase):
                 self.assertTrue(Path(result["report"]).exists())
 
         asyncio.run(run())
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,14 +1,8 @@
 """Pilot gates must stop before scaling a broken adapter."""
 
-import importlib.util
 import unittest
-from pathlib import Path
 
-spec = importlib.util.spec_from_file_location(
-    "pilot", Path(__file__).parents[1] / "scripts/pilot.py"
-)
-pilot = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(pilot)
+from judge_bench.groundedness import pilot
 
 
 class PilotGateTests(unittest.TestCase):

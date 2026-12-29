@@ -4,7 +4,7 @@ import csv
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .core import digest, write_json, write_jsonl
+from ..core import digest, write_json, write_jsonl
 from .metrics import (
     calibration,
     classification,

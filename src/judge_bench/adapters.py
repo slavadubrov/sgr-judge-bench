@@ -225,6 +225,16 @@ def price(config, usage, started_at, holiday_status=None):
     }
 
 
+def cost_bounds(call):
+    """Lowest and highest price of a recorded call in USD, or (None, None) if it is unknown."""
+    cost = call["cost"]
+    if cost.get("usd") is not None:
+        return cost["usd"], cost["usd"]
+    if cost.get("usd_bounds"):
+        return tuple(cost["usd_bounds"])
+    return None, None
+
+
 class HTTPJudge:
     def __init__(self, config, client, *, timeout=30, holiday_status=None):
         self.config, self.client, self.timeout = config, client, timeout
