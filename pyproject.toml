@@ -1,10 +1,21 @@
 [project]
-name = "jev-judge-bench"
+name = "sgr-judge-bench"
 version = "0.1.0"
-description = "Jev versus one-call structured-output LLM judges"
-requires-python = ">=3.11"
+description = "Jev, GPT-5.6 and DeepSeek judge 120 claims about Wikipedia tables: right answers, price, time. Offline replay"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.12"
 dependencies = [
-    "pillow","httpx>=0.28,<1", "jsonschema>=4.23,<5", "numpy>=2,<3", "scipy>=1.14,<2", "matplotlib>=3.9,<4", "python-dotenv>=1,<2"]
+    "httpx>=0.28,<1",
+    "jsonschema>=4.23,<5",
+    "numpy>=2,<3",
+    "python-dotenv>=1,<2",
+]
+
+[project.optional-dependencies]
+# For the older experiment in judge_bench/groundedness and for scripts/tabfact_compare.py.
+groundedness = ["matplotlib>=3.9,<4", "scipy>=1.14,<2"]
 
 [project.scripts]
 judge-bench = "judge_bench.cli:main"
@@ -14,25 +25,39 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [dependency-groups]
-dev = ["pyrefly", "skylos", "ruff>=0.12,<1"]
+dev = ["pyrefly", "ruff>=0.12,<1", "skylos"]
 
 [tool.ruff]
-extend-exclude = [".uv-cache", ".venv", "data", "runs", "docs/sources"]
 line-length = 100
+target-version = "py312"
+extend-exclude = [".uv-cache", "data", "runs", "docs/sources"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP"]
+select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = ["E501"]
+
+[tool.pyrefly]
+preset = "basic"
+search-path = ["src", "scripts"]
+
+[tool.skylos]
+# Local files that are not in Git.
+exclude = [".env", ".env.*", ".skylos", ".cache", ".uv-cache", "data", "runs", "work"]
+# Pyrefly checks the types here, and there is no pre-commit file.
+ignore = ["SKY-R101", "SKY-R104"]
+
+[tool.skylos.gate]
+max_high = 0
+max_quality = 100000 # complexity and style findings are advice
+# One accepted: GHSA-rr9w-vmjp-9cg9 in Pillow's ImageMath, which this project does not call.
+# Pillow 13.0.0 is the newest release. Set this to 0 when a fixed release is out.
+max_dependency_vulnerabilities = 1
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/judge_bench"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml", "uv.lock", "config", "docs/tabfact-sgr.md", "results/current", "scripts"]
+include = ["src", "tests", "README.md", "LICENSE", "pyproject.toml", "uv.lock", "config", "docs", "results/current", "scripts"]
 
 [tool.uv]
 exclude-newer = "7 days"
-
-# Upstream fix for GHSA-rr9w-vmjp-9cg9. Switch back to PyPI after the fixed release.
-[tool.uv.sources]
-pillow = { git = "https://github.com/python-pillow/Pillow.git", rev = "f1d7ae17507a9131ee5f7599dd045a6ef4d40e08" }
