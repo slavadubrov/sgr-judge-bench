@@ -1,9 +1,12 @@
-"""One focused regression suite: real source binding, failure handling and hybrid accounting."""
+"""The judges, a live run with a fake provider, and the rules that stop a run."""
 
 import asyncio
+import gzip
+import io
 import json
 import os
 import runpy
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,7 +15,10 @@ from unittest.mock import patch
 import httpx
 
 from judge_bench.adapters import HTTPJudge
-from judge_bench.runner import load_models
+from judge_bench.cli import main
+from judge_bench.core import load_models
+from judge_bench.demo import RECORDED
+from judge_bench.score import report
 from judge_bench.sgr import (
     aggregate,
     aggregate_native,
@@ -21,9 +27,60 @@ from judge_bench.sgr import (
     parse_stage,
     stage_request,
 )
-from judge_bench.tabfact import canaries, report, run
+from judge_bench.tabfact import Budget, canaries, run
 
-MODELS = load_models(Path(__file__).resolve().parents[1] / "config/tabfact.json")
+ROOT = Path(__file__).resolve().parents[1]
+MODELS = load_models(ROOT / "config/tabfact.json")
+
+
+async def fake_request(judge, body, parser):
+    """Answers like the provider: the claim is true, and one check proves it."""
+    if judge.config["adapter"] == "jev":
+        raw = {"answers": {k: jev_answer(q) for k, q in body["questions"].items()}}
+    elif judge.config["adapter"] == "responses":
+        value = generated_answer(body["text"]["format"]["schema"]["properties"])
+        content = [{"type": "output_text", "text": json.dumps(value)}]
+        raw = {"status": "completed", "output": [{"type": "message", "content": content}]}
+    else:
+        schema = json.loads(body["messages"][0]["content"].split("this schema: ")[1])
+        value = generated_answer(schema["properties"])
+        raw = {"choices": [{"message": {"content": json.dumps(value)}}]}
+    return {
+        "parsed": parser(raw),
+        "status": "ok",
+        "error": None,
+        "request_count": 1,
+        "cost": {"usd": 0.001},
+        "usage": {},
+        "latency_s": 0.1,
+        "request": body,
+        "raw_output": json.dumps(raw),
+        "model_returned": judge.config["model"],
+    }
+
+
+def jev_answer(question):
+    if question["type"] == "noul":
+        return {"type": "noul", "noul": 0.99}
+    probabilities = {v: float(v in ("ENTAILED", "SUPPORTED")) for v in question["criteria"]}
+    return {"type": "choice", "probabilities": probabilities}
+
+
+def generated_answer(properties):
+    if "label" in properties:
+        return {"label": "ENTAILED"}
+    if "checks" in properties:
+        return {"checks": [{"question": "Ada is an assistant manager.", "columns": ["c0", "c1"]}]}
+    check = {
+        "finding": "Ada is assistant manager",
+        "evidence": ["r0:c0", "r0:c1"],
+        "status": "SUPPORTED",
+    }
+    return {"coverage_complete": True, "missing_conditions": [], "results": {"check_1": check}}
+
+
+def load_script(name):
+    return runpy.run_path(str(ROOT / "scripts" / f"{name}.py"))
 
 
 class SGR(unittest.TestCase):
@@ -109,66 +166,10 @@ class SGR(unittest.TestCase):
         asyncio.run(check())
 
     def test_end_to_end_and_shared_plan_accounting(self):
-        async def fake(judge, body, parser):
-            if judge.config["adapter"] == "jev":
-                answers = {
-                    k: (
-                        {"type": "noul", "noul": 0.99}
-                        if q["type"] == "noul"
-                        else {
-                            "type": "choice",
-                            "probabilities": {
-                                v: float(v in ("ENTAILED", "SUPPORTED")) for v in q["criteria"]
-                            },
-                        }
-                    )
-                    for k, q in body["questions"].items()
-                }
-                raw = {"answers": answers}
-            else:
-                properties = body["text"]["format"]["schema"]["properties"]
-                if "label" in properties:
-                    value = {"label": "ENTAILED"}
-                elif "checks" in properties:
-                    value = {
-                        "checks": [
-                            {"question": "Ada is an assistant manager.", "columns": ["c0", "c1"]}
-                        ]
-                    }
-                else:
-                    value = {
-                        "coverage_complete": True,
-                        "missing_conditions": [],
-                        "results": {
-                            "check_1": {
-                                "finding": "Ada is assistant manager",
-                                "evidence": ["r0:c0", "r0:c1"],
-                                "status": "SUPPORTED",
-                            }
-                        },
-                    }
-                raw = {
-                    "status": "completed",
-                    "output": [
-                        {
-                            "type": "message",
-                            "content": [{"type": "output_text", "text": json.dumps(value)}],
-                        }
-                    ],
-                }
-            return {
-                "parsed": parser(raw),
-                "status": "ok",
-                "error": None,
-                "request_count": 1,
-                "cost": {"usd": 0.001},
-                "latency_s": 0.1,
-                "request": body,
-                "raw_output": json.dumps(raw),
-                "model_returned": judge.config["model"],
-            }
-
-        with tempfile.TemporaryDirectory() as directory, patch.object(HTTPJudge, "request", fake):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(HTTPJudge, "request", fake_request),
+        ):
             root = Path(directory) / "run"
             result = asyncio.run(
                 run(canaries()[:1], {k: MODELS[k] for k in ("terra", "jev")}, root, 1)
@@ -206,9 +207,7 @@ class SGR(unittest.TestCase):
             self.assertEqual(control["arms"]["terra/direct_guided"]["attributed_requests"], 1)
             self.assertNotIn("jev/direct_guided", control["arms"])
             self.assertIn("terra/direct", control["arms"])
-            audit = runpy.run_path(
-                str(Path(__file__).resolve().parents[1] / "scripts/tabfact_audit.py")
-            )["audit"]
+            audit = load_script("tabfact_audit")["audit"]
             self.assertEqual(audit(Path(directory) / "control")["requests_reconstructed"], 5)
             blocked = asyncio.run(
                 run(
@@ -221,6 +220,55 @@ class SGR(unittest.TestCase):
             self.assertEqual(blocked["unique_actual_requests"], 0)
             self.assertEqual(blocked["missing_records"], 0)
             self.assertTrue(all(a["valid"] == 0 for a in blocked["arms"].values()))
+
+    def test_new_bundle_holds_all_seven_configurations(self):
+        models = load_models(ROOT / "config/article.json")
+        jev = {"jev": models.pop("jev")}
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.object(HTTPJudge, "request", fake_request),
+            patch.object(sys, "path", [str(ROOT / "scripts"), *sys.path]),
+            patch("builtins.print"),
+        ):
+            root = Path(directory)
+            asyncio.run(run(canaries()[:1], models, root / "llm", 1, include_hybrid=False))
+            asyncio.run(run(canaries()[:1], jev, root / "jev", 1, include_hybrid=False))
+            pack = load_script("tabfact_bundle")["pack"]
+            pack(root / "llm", root / "new.gz", ROOT / "config/dataset.json", root / "jev")
+            bundle = json.loads(gzip.decompress((root / "new.gz").read_bytes()))
+        self.assertEqual(set(bundle["summary"]["arms"]), set(RECORDED))
+        self.assertEqual(set(bundle["prompts"]), {"direct_guided", "plan", "assess", "jev"})
+
+
+class LiveRunGuards(unittest.TestCase):
+    def test_run_without_keys_stops_before_the_first_call(self):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict(os.environ, {}, clear=True),
+            patch("judge_bench.cli.load_dotenv"),
+            patch("sys.stderr", io.StringIO()) as stderr,
+        ):
+            out = Path(directory) / "run"
+            config = str(ROOT / "config/article.json")
+            arguments = ["run", "--live", "--canaries", "--budget-usd", "1", "--models", config]
+            with (
+                patch.object(sys, "argv", ["judge-bench", *arguments, "--out", str(out)]),
+                self.assertRaises(SystemExit),
+            ):
+                main()
+            self.assertIn("DEEPSEEK_API_KEY, OPENROUTER_API_KEY", stderr.getvalue())
+            self.assertFalse(out.exists())
+
+    def test_budget_charges_only_calls_that_were_sent(self):
+        budget = Budget(1)
+        budget.reserve(0.6)
+        with self.assertRaisesRegex(ValueError, "budget_exhausted"):
+            budget.reserve(0.6)
+        budget.settle(0.6, {"request_count": 0, "cost": {"usd": None}})
+        self.assertEqual(budget.charged, 0)
+        budget.reserve(0.6)
+        budget.settle(0.6, {"request_count": 1, "cost": {"usd": None}})
+        self.assertEqual(budget.charged, 0.6)
 
 
 if __name__ == "__main__":

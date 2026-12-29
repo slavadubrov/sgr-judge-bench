@@ -1,6 +1,5 @@
 """Offline alternative-cascade replay. No simulated value is called measured latency."""
 
-from .core import reference
 from .metrics import classification, source_error_bound, temperature_scale
 
 
@@ -15,7 +14,6 @@ def _by_case(rows, judge, profile):
 
 
 def _select_prediction(a, b, policy):
-    reference(a["case"])
     p = (
         temperature_scale(a["probabilities"], policy["temperature"])
         if a.get("probabilities")

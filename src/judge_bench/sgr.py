@@ -1,4 +1,9 @@
-"""Frozen evidence-first SGR v2: plan, project source, assess, aggregate in code."""
+"""Schema-guided reasoning (SGR) in two calls, and the requests of the one-call judges.
+
+Call 1 ("plan") writes 1 to 8 checks and the columns that each one needs. Code cuts the table to
+these columns. Call 2 ("assess") answers every check and cites cells. Code combines the answers.
+The prompts are the ones of the recorded run: do not change them without a new run.
+"""
 
 import jsonschema
 
@@ -150,7 +155,7 @@ def aggregate(raw, checks, assessment):
         if any(ref not in view["cells"] and ref != "caption" for ref in evidence):
             raise ValueError("evidence outside planned source view")
         statuses.append(result["status"])
-    # ponytail: fail closed on unresolved checks; no model-based repair or retries.
+    # A check without an answer is an error. No second try, and no model repairs it.
     if "UNRESOLVED" in statuses:
         raise ValueError("unresolved predicate")
     return "REFUTED" if "REFUTED" in statuses else "ENTAILED"

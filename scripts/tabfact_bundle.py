@@ -10,8 +10,8 @@ from pathlib import Path
 from tabfact_audit import audit
 
 from judge_bench.core import read_jsonl, write_json, write_jsonl
-from judge_bench.demo import PRIMARY
-from judge_bench.tabfact import report
+from judge_bench.demo import RECORDED
+from judge_bench.score import report
 
 
 def pack(root, out, dataset, jev_run):
@@ -56,15 +56,14 @@ def pack(root, out, dataset, jev_run):
             if k in r
         }
         for r in records
-        if f"{r['model']}/{r['arm']}" in PRIMARY
+        if f"{r['model']}/{r['arm']}" in RECORDED
     ]
     used = {cid for r in bundle["records"] for cid in r["calls"]}
     calls = [c for c in read_jsonl(root / "calls.jsonl") if c["model"] != "jev"]
     calls += read_jsonl(jev_root / "calls.jsonl")
     calls = [c for c in calls if c["call_id"] in used]
-    bundle["manifest"]["jobs"] = [
-        j for j in bundle["manifest"]["jobs"] if f"{j['model']}/{j['arm']}" in PRIMARY
-    ]
+    jobs = [j for j in bundle["manifest"]["jobs"] if j["model"] != "jev"] + jev_manifest["jobs"]
+    bundle["manifest"]["jobs"] = [j for j in jobs if f"{j['model']}/{j['arm']}" in RECORDED]
     bundle["manifest"].pop("include_prompt_control", None)
     bundle["manifest"]["policy"] = (
         "Direct with detailed instructions, SGR v2, and native Jev. All failures remain incorrect."

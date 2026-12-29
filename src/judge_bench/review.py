@@ -56,7 +56,7 @@ def _render_answers(parts, c, records, label, pretty):
     parts.append("</details>")
 
 
-def render(root, out, *, introduction="", primary=None, labels=None):
+def render(root, out, *, introduction="", appendix="", primary=None, labels=None):
     root, out = Path(root), Path(out)
     out.mkdir(parents=True, exist_ok=True)
     cases = json.loads((root / "cases.json").read_text())
@@ -94,7 +94,9 @@ summary{cursor:pointer;font-weight:600}pre{white-space:pre-wrap;overflow-wrap:an
             f"<tr><td>{label(key)}</td><td>{s['correct']}/{s['n']}</td><td>{s['valid']}/{s['n']}</td><td>${s['known_cost_lower_usd'] * 1000 / s['n']:.3f}–{s['known_cost_upper_usd'] * 1000 / s['n']:.3f}</td><td>{s['unknown_cost_calls']}</td><td>{s['median_service_latency_s']:.2f} s</td></tr>"
         )
     parts.append(
-        "</table><h2>Cases and recorded answers</h2><p>Open any case to inspect its full source and the displayed judges’ recorded responses. All cases are retained; order matches the frozen dataset.</p>"
+        "</table>"
+        + appendix
+        + "<h2>Cases and recorded answers</h2><p>Open any case to inspect its full source and the displayed judges’ recorded responses. All cases are retained; order matches the frozen dataset.</p>"
     )
     parts.append(
         '<label for="search">Search claims or case IDs</label> <input id="search" type="search"> <span id="count" aria-live="polite"></span>'

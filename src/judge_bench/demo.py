@@ -1,4 +1,4 @@
-"""Offline article demo. Reuse the benchmark scorer; never call a provider."""
+"""The offline demo: score the recorded answers again and write a page with all claims."""
 
 import csv
 import gzip
@@ -9,7 +9,7 @@ from pathlib import Path
 
 from .core import write_json, write_jsonl
 from .review import render
-from .tabfact import report
+from .score import report
 
 RECORDED = (
     "jev/direct",
@@ -20,63 +20,15 @@ RECORDED = (
     "deepseek-json/direct_guided",
     "deepseek-json/sgr",
 )
-
+# The page compares the judges with one call. The files hold all seven configurations.
 PRIMARY = tuple(key for key in RECORDED if not key.endswith("/sgr"))
 
 LABELS = {"jev/direct": "Jev / Native decision"}
 for model, name in (("luna", "Luna"), ("terra", "Terra"), ("deepseek-json", "DeepSeek Flash")):
-    LABELS.update(
-        {
-            f"{model}/direct_guided": f"{name} / Direct",
-            f"{model}/sgr": f"{name} / SGR",
-        }
-    )
+    LABELS[f"{model}/direct_guided"] = f"{name} / Direct"
+    LABELS[f"{model}/sgr"] = f"{name} / SGR"
 
-
-def jev_comparisons(summary):
-    """Normalize every paired estimate to Jev minus the comparator."""
-    jev = summary["arms"]["jev/direct"]
-    result = {}
-    for key in RECORDED[1:]:
-        a, b = sorted(("jev/direct", key))
-        pair = summary["paired_comparisons"][a + " -> " + b]
-        sign = 1 if b == "jev/direct" else -1
-        other = summary["arms"][key]
-        lo, hi = pair["ci95"]
-        result[key] = {
-            "jev_minus_comparator": sign * pair["estimate"],
-            "ci95": [lo, hi] if sign == 1 else [-hi, -lo],
-            "jev_only_correct": pair["b_wins" if sign == 1 else "a_wins"],
-            "comparator_only_correct": pair["a_wins" if sign == 1 else "b_wins"],
-            "comparator_cost_over_jev": [
-                other["known_cost_lower_usd"] / jev["known_cost_upper_usd"],
-                other["known_cost_upper_usd"] / jev["known_cost_lower_usd"],
-            ]
-            if not (other["unknown_cost_calls"] or jev["unknown_cost_calls"])
-            and jev["known_cost_lower_usd"] > 0
-            else None,
-            "comparator_median_latency_over_jev": other["median_service_latency_s"]
-            / jev["median_service_latency_s"],
-        }
-    return result
-
-
-def build(out):
-    out = Path(out)
-    if out.exists():
-        raise ValueError("Refusing to overwrite a demo; choose a new output directory")
-    bundle = json.loads(gzip.decompress(Path(__file__).with_name("article.json.gz").read_bytes()))
-    with tempfile.TemporaryDirectory() as directory:
-        root = Path(directory)
-        for name in ("cases", "manifest"):
-            write_json(root / f"{name}.json", bundle[name])
-        for name in ("records", "calls"):
-            write_jsonl(root / f"{name}.jsonl", bundle[name])
-        summary = report(root)
-        if summary != bundle["summary"]:
-            raise ValueError("Bundled replay differs from the recorded summary")
-        comparisons = jev_comparisons(summary)
-        intro = """<p><strong>Jev versus one-call structured-output LLM judges.</strong>
+INTRODUCTION = """<p><strong>Jev versus one-call structured-output LLM judges.</strong>
 Each judge receives the same full table, caption and claim, with comparable fixed instructions to check every condition against the evidence.
 Jev returns Choice probabilities; code selects the most likely label. The LLMs return one JSON label with thinking disabled.
 Neither path receives a separately generated plan or a prompt written for an individual case.</p>
@@ -89,53 +41,11 @@ The supplied reference label is used only for scoring.</p>
 The evidence is bounded and inspectable, making it useful for comparing decision APIs without requiring generated explanations.
 It does not represent every kind of evaluation.</p>
 <h2>Recorded comparison</h2>
-<p>Jev scores 110/120, Luna 102/120, DeepSeek Flash 100/120 and Terra 112/120.
-All four configurations return 120 valid decisions. Jev has the lowest measured cost and latency.
+<p>{scores}.
+{valid} Jev has the lowest measured cost and latency.
 The sample was already observed; the results are exploratory, not a fresh holdout.</p>"""
-        intro += "<details><summary>Inspect the frozen prompts</summary>"
-        for stage in ("direct_guided", "jev"):
-            prompt = bundle["prompts"][stage]
-            title = {
-                "direct_guided": "Direct",
-                "jev": "Jev: native decision",
-                "plan": "SGR: plan",
-                "assess": "SGR: assess",
-            }[stage]
-            intro += f"<h3>{title}</h3><pre>{html.escape(prompt)}</pre>"
-        intro += "</details>"
-        # ponytail: reuse the existing escaped case/trace renderer; no web framework.
-        render(root, out, introduction=intro, primary=PRIMARY, labels=LABELS)
-    lines = [
-        "# Jev versus structured-output LLM judges",
-        "",
-        "Recorded September 20, 2026. Offline replay of 120 cases; failures remain incorrect.",
-        "",
-        "| Model / mode | Correct | Valid | USD / 1,000 | Median service s |",
-        "|---|---:|---:|---:|---:|",
-    ]
-    for key in PRIMARY:
-        s = summary["arms"][key]
-        lines.append(
-            f"| {LABELS[key]} | {s['correct']}/{s['n']} | {s['valid']}/{s['n']} | {s['known_cost_lower_usd'] * 1000 / s['n']:.3f}–{s['known_cost_upper_usd'] * 1000 / s['n']:.3f} | {s['median_service_latency_s']:.2f} |"
-        )
-    lines += [
-        "",
-        "## Native Jev versus each comparator",
-        "",
-        "Positive delta means Jev is more accurate. Intervals are exploratory paired page bootstrap (10,000 resamples), unadjusted for multiple comparisons.",
-        "",
-        "| Comparator | Jev accuracy delta, pp [95% CI] | Jev-only / comparator-only correct | Comparator cost / Jev | Comparator median latency / Jev |",
-        "|---|---:|---:|---:|---:|",
-    ]
-    for key in PRIMARY[1:]:
-        p = comparisons[key]
-        lo, hi = p["ci95"]
-        cost = p["comparator_cost_over_jev"]
-        cost_text = f"{cost[0]:.1f}–{cost[1]:.1f}×" if cost else "unknown"
-        lines.append(
-            f"| {LABELS[key]} | {p['jev_minus_comparator'] * 100:+.2f} [{lo * 100:+.2f}, {hi * 100:+.2f}] | {p['jev_only_correct']} / {p['comparator_only_correct']} | {cost_text} | {p['comparator_median_latency_over_jev']:.1f}× |"
-        )
-    limits = """## Interpretation and limits
+
+LIMITS = """## Interpretation and limits
 
 Each displayed judge makes one call against the full table and claim. Both interfaces receive comparable detailed instructions for decomposition, evidence checks and coverage. Equal call count does not imply equal internal computation. The LLMs return labels without explanations; Jev returns probabilities without findings.
 
@@ -151,45 +61,150 @@ The page and report show 480 one-call evaluations across four configurations. Th
 
 The compact replay omits raw HTTP and provider request identifiers while preserving predictions, usage, costs and service timings. Future model calls require explicit live mode, keys and a budget.
 """
-    (out / "report.md").write_text("\n".join(lines) + "\n\n" + limits)
+
+
+def build(out):
+    """Write the page and the files to a new folder and return the path of the page."""
+    out = Path(out)
+    if out.exists():
+        raise ValueError("Refusing to overwrite a demo; choose a new output directory")
+    bundle = json.loads(gzip.decompress(Path(__file__).with_name("article.json.gz").read_bytes()))
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        summary = replay(bundle, root)
+        comparisons = jev_comparisons(summary)
+        render(
+            root,
+            out,
+            introduction=_introduction(summary, bundle["prompts"]),
+            appendix=_appendix(comparisons),
+            primary=PRIMARY,
+            labels=LABELS,
+        )
+    _write_files(out, bundle, summary, comparisons)
+    return str(out / "review.html")
+
+
+def replay(bundle, root):
+    """Score the recorded answers with the code of the live run."""
+    for name in ("cases", "manifest"):
+        write_json(root / f"{name}.json", bundle[name])
+    for name in ("records", "calls"):
+        write_jsonl(root / f"{name}.jsonl", bundle[name])
+    summary = report(root)
+    if summary != bundle["summary"]:
+        raise ValueError("Bundled replay differs from the recorded summary")
+    return summary
+
+
+def jev_comparisons(summary):
+    """Jev against every other configuration. A positive difference means that Jev is better."""
+    jev = summary["arms"]["jev/direct"]
+    result = {}
+    for key in RECORDED[1:]:
+        other = summary["arms"][key]
+        # The summary compares in alphabetical order, so Jev can be on either side.
+        a, b = sorted(("jev/direct", key))
+        pair = summary["paired_comparisons"][f"{a} -> {b}"]
+        jev_is_b = b == "jev/direct"
+        low, high = pair["ci95"]
+        known = not (other["unknown_cost_calls"] or jev["unknown_cost_calls"])
+        result[key] = {
+            "jev_minus_comparator": pair["estimate"] if jev_is_b else -pair["estimate"],
+            "ci95": [low, high] if jev_is_b else [-high, -low],
+            "jev_only_correct": pair["b_wins" if jev_is_b else "a_wins"],
+            "comparator_only_correct": pair["a_wins" if jev_is_b else "b_wins"],
+            "comparator_cost_over_jev": [
+                other["known_cost_lower_usd"] / jev["known_cost_upper_usd"],
+                other["known_cost_upper_usd"] / jev["known_cost_lower_usd"],
+            ]
+            if known and jev["known_cost_lower_usd"] > 0
+            else None,
+            "comparator_median_latency_over_jev": other["median_service_latency_s"]
+            / jev["median_service_latency_s"],
+        }
+    return result
+
+
+def _introduction(summary, prompts):
+    arms = [summary["arms"][key] for key in PRIMARY]
+    names = [LABELS[key].split(" / ")[0] for key in PRIMARY]
+    order = [0, 1, 3, 2]  # The text names DeepSeek before Terra.
+    scores = [f"{names[i]} {arms[i]['correct']}/{arms[i]['n']}" for i in order]
+    text = f"{scores[0].replace(' ', ' scores ', 1)}, {', '.join(scores[1:3])} and {scores[3]}"
+    valid = "All four configurations return 120 valid decisions."
+    if any(arm["valid"] != 120 for arm in arms):
+        raise ValueError("The introduction says that all answers are valid")
+    page = INTRODUCTION.format(scores=text, valid=valid)
+    page += "<details><summary>Inspect the frozen prompts</summary>"
+    for stage, title in (("direct_guided", "Direct"), ("jev", "Jev: native decision")):
+        page += f"<h3>{title}</h3><pre>{html.escape(prompts[stage])}</pre>"
+    return page + "</details>"
+
+
+def _difference(comparison):
+    """Percentage points with the interval, for example `+6.67 [+0.83, +12.50]`."""
+    low, high = comparison["ci95"]
+    return f"{comparison['jev_minus_comparator'] * 100:+.2f} [{low * 100:+.2f}, {high * 100:+.2f}]"
+
+
+def _appendix(comparisons):
+    page = "<h2>Native Jev: paired accuracy differences</h2><div class='scroll'><table><tr><th>Comparator</th><th>Jev − comparator, pp [95% CI]</th><th>Jev-only / comparator-only correct</th></tr>"
+    for key in PRIMARY[1:]:
+        c = comparisons[key]
+        page += f"<tr><td>{html.escape(LABELS[key])}</td><td>{_difference(c)}</td><td>{c['jev_only_correct']} / {c['comparator_only_correct']}</td></tr>"
+    page += "</table></div><details><summary>Interpretation and evidence limits</summary>"
+    for paragraph in LIMITS.strip().split("\n\n"):
+        tag = "h2" if paragraph.startswith("## ") else "p"
+        page += f"<{tag}>{html.escape(paragraph.removeprefix('## '))}</{tag}>"
+    return page + "</details>"
+
+
+def _markdown(summary, comparisons):
+    lines = [
+        "# Jev versus structured-output LLM judges",
+        "",
+        "Recorded September 20, 2026. Offline replay of 120 cases; failures remain incorrect.",
+        "",
+        "| Model / mode | Correct | Valid | USD / 1,000 | Median service s |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for key in PRIMARY:
+        s = summary["arms"][key]
+        low, high = (s[f"known_cost_{side}_usd"] * 1000 / s["n"] for side in ("lower", "upper"))
+        lines.append(
+            f"| {LABELS[key]} | {s['correct']}/{s['n']} | {s['valid']}/{s['n']} | {low:.3f}–{high:.3f} | {s['median_service_latency_s']:.2f} |"
+        )
+    lines += [
+        "",
+        "## Native Jev versus each comparator",
+        "",
+        "Positive delta means Jev is more accurate. Intervals are exploratory paired page bootstrap (10,000 resamples), unadjusted for multiple comparisons.",
+        "",
+        "| Comparator | Jev accuracy delta, pp [95% CI] | Jev-only / comparator-only correct | Comparator cost / Jev | Comparator median latency / Jev |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for key in PRIMARY[1:]:
+        c = comparisons[key]
+        ratio = c["comparator_cost_over_jev"]
+        cost = f"{ratio[0]:.1f}–{ratio[1]:.1f}×" if ratio else "unknown"
+        lines.append(
+            f"| {LABELS[key]} | {_difference(c)} | {c['jev_only_correct']} / {c['comparator_only_correct']} | {cost} | {c['comparator_median_latency_over_jev']:.1f}× |"
+        )
+    return "\n".join(lines) + "\n\n" + LIMITS
+
+
+def _write_files(out, bundle, summary, comparisons):
+    (out / "report.md").write_text(_markdown(summary, comparisons))
     write_json(out / "summary.json", summary)
     write_json(out / "jev-comparison.json", comparisons)
-    write_json(out / "hypothesis.json", bundle["hypothesis"])
-    write_json(out / "prompts.json", bundle["prompts"])
-    write_json(out / "provenance.json", bundle["provenance"])
-    write_json(out / "cases.json", bundle["cases"])
+    for name in ("hypothesis", "prompts", "provenance", "cases"):
+        write_json(out / f"{name}.json", bundle[name])
     gold = {c["id"]: c["gold"] for c in bundle["cases"]}
+    fields = ["id", "model", "arm", "gold", "prediction", "status"]
     with (out / "predictions.csv").open("w", newline="") as f:
-        writer = csv.DictWriter(
-            f,
-            fieldnames=["id", "model", "arm", "gold", "prediction", "status"],
-            lineterminator="\n",
-        )
+        writer = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore", lineterminator="\n")
         writer.writeheader()
-        writer.writerows(
-            {k: gold[r["id"]] if k == "gold" else r[k] for k in writer.fieldnames}
-            for r in bundle["records"]
-        )
-    (out / "TABFACT_LICENSE.txt").write_bytes(
-        Path(__file__).with_name("TABFACT_LICENSE.txt").read_bytes()
-    )
-    page = out / "review.html"
-    paired = "<h2>Native Jev: paired accuracy differences</h2><div class='scroll'><table><tr><th>Comparator</th><th>Jev − comparator, pp [95% CI]</th><th>Jev-only / comparator-only correct</th></tr>"
-    for key in PRIMARY[1:]:
-        value = comparisons[key]
-        lo, hi = value["ci95"]
-        paired += f"<tr><td>{html.escape(LABELS[key])}</td><td>{value['jev_minus_comparator'] * 100:+.2f} [{lo * 100:+.2f}, {hi * 100:+.2f}]</td><td>{value['jev_only_correct']} / {value['comparator_only_correct']}</td></tr>"
-    appendix = (
-        paired + "</table></div><details><summary>Interpretation and evidence limits</summary>"
-    )
-    for paragraph in limits.strip().split("\n\n"):
-        tag = "h2" if paragraph.startswith("## ") else "p"
-        appendix += f"<{tag}>{html.escape(paragraph.removeprefix('## '))}</{tag}>"
-    appendix += "</details>"
-    page.write_text(
-        page.read_text().replace(
-            "<h2>Cases and recorded answers</h2>",
-            appendix + "<h2>Cases and recorded answers</h2>",
-        )
-    )
-    return str(page)
+        writer.writerows({**r, "gold": gold[r["id"]]} for r in bundle["records"])
+    license_file = Path(__file__).with_name("TABFACT_LICENSE.txt")
+    (out / license_file.name).write_bytes(license_file.read_bytes())

@@ -1,7 +1,6 @@
 """Append-only attempts, immutable plans and explicit live execution."""
 
 import asyncio
-import hashlib
 import importlib.metadata
 import json
 import os
@@ -13,29 +12,21 @@ from pathlib import Path
 
 import httpx
 
-from .adapters import HTTPJudge, request_body
-from .core import SEED, digest, dumps, read_jsonl, reference, spec_for, write_json, write_jsonl
+from ..adapters import HTTPJudge, request_body
+from ..core import (
+    SEED,
+    code_hash,
+    digest,
+    dumps,
+    read_jsonl,
+    reference,
+    spec_for,
+    write_json,
+    write_jsonl,
+)
 from .metrics import choose_threshold, classification, fit_temperature, latency, temperature_scale
 
-
-def load_models(path):
-    document = json.loads(Path(path).read_text())
-    models = {}
-    for name, entry in document["models"].items():
-        config = {**document["models"].get(entry.get("extends"), {}), **entry}
-        config.pop("extends", None)
-        models[name] = config
-    return models
-
-
-def code_hash():
-    root = Path(__file__).parent
-    return digest(
-        {
-            str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(root.glob("*.py"))
-        }
-    )
+CACHE_DIR = Path(".cache")
 
 
 def load_records(run):
@@ -259,7 +250,7 @@ async def execute(
                     "code": code_hash(),
                 }
             )
-            cache_path = Path(".cache") / (cache_key + ".json")
+            cache_path = CACHE_DIR / (cache_key + ".json")
             if blocked:
                 result = {
                     "status": "not_attempted",

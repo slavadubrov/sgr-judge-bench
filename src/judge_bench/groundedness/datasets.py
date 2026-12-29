@@ -9,7 +9,7 @@ import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from .core import DIMENSIONS, SEED, digest, dumps, read_jsonl, write_json, write_jsonl
+from ..core import DIMENSIONS, SEED, digest, dumps, read_jsonl, write_json, write_jsonl
 
 RAG_REVISION = "c103204b9ce28d6bbad859304bf30de72b8ed8fe"
 ANLI_URL = "https://dl.fbaipublicfiles.com/anli/anli_v1.0.zip"
@@ -185,7 +185,7 @@ def _sample_groups(group_rows, strata, rng):
     available = sum(map(len, strata.values()))
     target = min(2000, available)
     picks = []
-    for key, values in sorted(strata.items()):
+    for _, values in sorted(strata.items()):
         picks.extend(values[: int(target * len(values) / max(1, available))])
     left = sorted(set(group_rows) - set(picks))
     rng.shuffle(left)
@@ -196,7 +196,7 @@ def _sample_groups(group_rows, strata, rng):
 
 def _allocate_groups(strata, chosen):
     allocation = {}
-    for key, values in sorted(strata.items()):
+    for _, values in sorted(strata.items()):
         values = [g for g in values if g in chosen]
         n = len(values)
         for i, group in enumerate(values):

@@ -9,7 +9,7 @@ from scipy.stats import binomtest
 from tabfact_audit import audit
 
 from judge_bench.core import read_jsonl, write_json, write_jsonl
-from judge_bench.tabfact import report
+from judge_bench.score import report
 from judge_bench.uncertainty import cluster_mean_interval
 
 

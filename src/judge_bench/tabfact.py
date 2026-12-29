@@ -1,21 +1,19 @@
-"""Bounded direct/SGR table experiment using the existing provider transport."""
+"""Live runs of the table comparison. Every call and every answer is saved at once."""
 
 import asyncio
 import json
 import os
 import random
-import statistics
 import time
 from datetime import UTC, datetime
-from itertools import combinations
 from pathlib import Path
 
 import httpx
 import jsonschema
 
-from .adapters import HTTPJudge, parse_response, request_body
-from .core import digest, dumps, read_jsonl, write_json
-from .runner import code_hash
+from .adapters import HTTPJudge, cost_bounds, parse_response, request_body
+from .core import code_hash, digest, dumps, source_files, write_json
+from .score import report
 from .sgr import (
     aggregate,
     aggregate_native,
@@ -24,7 +22,10 @@ from .sgr import (
     parse_stage,
     stage_request,
 )
-from .uncertainty import cluster_mean_interval
+
+TIMEOUT_S = 120
+CALLS_AT_A_TIME = 2  # for each model
+JOB_SEED = 20260925
 
 
 def append(path, value):
@@ -34,51 +35,173 @@ def append(path, value):
         os.fsync(f.fileno())
 
 
-def reservation(config, body):
-    # UTF-8 byte bound plus wrapper headroom; released to observed upper cost after response.
+def highest_price(config, body):
+    """An upper limit for the price of one call, known before it starts."""
+    # One token for each byte of the request, plus room for what the provider adds around it.
     tokens = len(dumps(body).encode()) + 2048
     rates = config["rates"]
-    return (
-        4
-        * (
-            tokens * max(v or 0 for k, v in rates.items() if k != "output")
-            + (body.get("max_output_tokens") or body.get("max_tokens") or 0) * rates["output"]
-        )
-        / 1e6
-    )
+    output = body.get("max_output_tokens") or body.get("max_tokens") or 0
+    dearest_input = max(v or 0 for k, v in rates.items() if k != "output")
+    # DeepSeek doubles its prices at some hours, and long requests can cost twice as much.
+    return 4 * (tokens * dearest_input + output * rates["output"]) / 1e6
 
 
-def cost_bounds(call):
-    c = call["cost"]
-    if c.get("usd") is not None:
-        return c["usd"], c["usd"]
-    if c.get("usd_bounds"):
-        return tuple(c["usd_bounds"])
-    return None, None
+class Budget:
+    """Holds back the highest price of a call before it starts, so a run stays below its limit."""
 
+    def __init__(self, limit_usd):
+        self.limit = limit_usd
+        self.charged = 0.0  # finished calls, at their upper price
+        self.reserved = 0.0  # calls that are running
+        self.requests = 0
 
-def canaries():
-    raw = {
-        "caption": "Staff",
-        "headers": ["name", "role"],
-        "rows": [["Ada", "assistant manager"], ["Ben", "manager"]],
-    }
-    return [
-        {
-            "id": f"canary:{i}",
-            "channel": "synthetic",
-            "gold": gold,
-            "source_url": f"synthetic:{i}",
-            "input": {**raw, "claim": claim},
+    def reserve(self, amount):
+        if self.charged + self.reserved + amount > self.limit:
+            raise ValueError("budget_exhausted")
+        self.reserved += amount
+
+    def settle(self, amount, call):
+        self.reserved -= amount
+        self.requests += call["request_count"]
+        if call["request_count"]:
+            _, upper = cost_bounds(call)
+            self.charged += amount if upper is None else upper
+
+    def state(self):
+        return {
+            "charged_upper_or_reserved_usd": self.charged,
+            "inflight_usd": self.reserved,
+            "requests": self.requests,
         }
-        for i, (claim, gold) in enumerate(
-            [
-                ("Ada is an assistant manager.", "ENTAILED"),
-                ("Ada is a manager.", "REFUTED"),
-                ("There are exactly two staff members.", "ENTAILED"),
-            ]
+
+
+class LiveRun:
+    """Judges claims with real models. A failed call is an error, never a second attempt."""
+
+    def __init__(self, root, cases, models, planner, budget, client):
+        self.root, self.models, self.planner, self.budget = root, models, planner, budget
+        self.judges = {n: HTTPJudge(m, client, timeout=TIMEOUT_S) for n, m in models.items()}
+        self.slots = {name: asyncio.Semaphore(CALLS_AT_A_TIME) for name in models}
+        # The hybrid judge waits here for the checks that the planner writes for the same claim.
+        loop = asyncio.get_running_loop()
+        self.plans = {c["id"]: loop.create_future() for c in cases}
+
+    async def evaluate(self, case, name, arm):
+        record = {
+            "id": case["id"],
+            "model": name,
+            "arm": arm,
+            "calls": [],
+            "status": "error",
+            "prediction": None,
+        }
+        begin = time.perf_counter()
+        try:
+            record["prediction"] = await self._judge(case, name, arm, record)
+            record["status"] = "ok"
+        except (ValueError, KeyError, TypeError, IndexError, jsonschema.ValidationError) as exc:
+            record["error"] = f"{type(exc).__name__}: {str(exc)[:600]}"
+        finally:
+            if name == self.planner and arm == "sgr" and not self.plans[case["id"]].done():
+                self.plans[case["id"]].set_result(None)
+        record["wall_latency_with_queue_s"] = time.perf_counter() - begin
+        append(self.root / "records.jsonl", record)
+        print(f"{name} {arm} {case['id']} {record['status']} {record['prediction']}", flush=True)
+        return record
+
+    async def _judge(self, case, name, arm, record):
+        if self.models[name]["adapter"] == "jev":
+            return await self._probabilities(case, name, arm, record)
+        if arm == "sgr":
+            return await self._two_calls(case, name, record)
+        return (await self._generate(case, name, arm, record))["label"]
+
+    async def _two_calls(self, case, name, record):
+        """The model writes the checks, code cuts the table, the model answers each check."""
+        checks = (await self._generate(case, name, "plan", record))["checks"]
+        record["checks"] = checks
+        views = record["source_views"] = materialize_checks(case["input"], checks)
+        if name == self.planner:
+            plan = {"checks": checks, "call_id": record["calls"][0]}
+            self.plans[case["id"]].set_result(plan)
+        record["assessment"] = await self._generate(case, name, "assess", record, views)
+        return aggregate(case["input"], checks, record["assessment"])
+
+    async def _probabilities(self, case, name, arm, record):
+        """Jev returns a probability for each label. With "hybrid" it gets another model's checks."""
+        config, views = self.models[name], None
+        if arm == "hybrid":
+            plan = await self.plans[case["id"]]
+            if plan is None:
+                raise ValueError("upstream_planner_failed")
+            record["calls"].append(plan["call_id"])
+            record["checks"] = plan["checks"]
+            views = record["source_views"] = materialize_checks(case["input"], plan["checks"])
+        question = native_case(case["input"], views, detailed=config.get("detailed_prompt", False))
+        record["assessment"] = await self._call(
+            case,
+            name,
+            arm,
+            record,
+            request_body(config, question, "P"),
+            lambda raw: parse_response(config, raw, question, "P"),
         )
-    ]
+        labels = record["assessment"]["labels"]
+        return aggregate_native(labels) if arm == "hybrid" else labels["label"]
+
+    async def _generate(self, case, name, stage, record, views=None):
+        config = self.models[name]
+        body, schema = stage_request(config, case["input"], stage, views)
+        return await self._call(
+            case, name, stage, record, body, lambda raw: parse_stage(config, raw, schema)
+        )
+
+    async def _call(self, case, name, stage, record, body, parse):
+        async with self.slots[name]:
+            reserved = highest_price(self.models[name], body)
+            self.budget.reserve(reserved)
+            call = await self.judges[name].request(body, parse)
+            self.budget.settle(reserved, call)
+            call.update(
+                call_id=f"{name}:{case['id']}:{stage}", case_id=case["id"], model=name, stage=stage
+            )
+            append(self.root / "calls.jsonl", call)
+            write_json(self.root / "ledger.json", self.budget.state())
+        record["calls"].append(call["call_id"])
+        if call["status"] != "ok":
+            raise ValueError(call["error"])
+        return call["parsed"]
+
+
+def plan_jobs(cases, models, include_hybrid, include_prompt_control):
+    """Every claim for every judge, in a fixed random order, so the models run side by side."""
+    jobs = []
+    for case in cases:
+        for name, config in models.items():
+            if config["adapter"] == "jev":
+                arms = ("direct", "hybrid") if include_hybrid else ("direct",)
+            else:
+                arms = ("direct_guided", "sgr")
+            jobs.extend((case, name, arm) for arm in arms)
+    if include_prompt_control:
+        llms = [name for name, config in models.items() if config["adapter"] != "jev"]
+        jobs.extend((case, name, "direct") for case in cases for name in llms)
+    random.Random(JOB_SEED).shuffle(jobs)
+    return jobs
+
+
+def missing_keys(models):
+    """Names of the environment variables that a run needs and that are not set."""
+    return sorted({m["key_env"] for m in models.values() if not os.environ.get(m["key_env"])})
+
+
+def _save_inputs(root, cases, manifest):
+    write_json(root / "manifest.json", manifest)
+    write_json(root / "cases.json", cases)
+    for name, path in source_files().items():
+        copy = root / "source" / name
+        copy.parent.mkdir(parents=True, exist_ok=True)
+        copy.write_bytes(path.read_bytes())
 
 
 async def run(
@@ -104,23 +227,7 @@ async def run(
     ):
         raise ValueError("The hybrid planner must be a configured generative model")
     root.mkdir(parents=True)
-    jobs = [
-        (c, name, arm)
-        for c in cases
-        for name, config in models.items()
-        for arm in (
-            ("direct", "hybrid") if config["adapter"] == "jev" else ("direct_guided", "sgr")
-        )
-        if include_hybrid or arm != "hybrid"
-    ]
-    if include_prompt_control:
-        jobs.extend(
-            (c, name, "direct")
-            for c in cases
-            for name, config in models.items()
-            if config["adapter"] != "jev"
-        )
-    random.Random(20260925).shuffle(jobs)
+    jobs = plan_jobs(cases, models, include_hybrid, include_prompt_control)
     manifest = {
         "started_at": datetime.now(UTC).isoformat(),
         "phase": phase,
@@ -129,8 +236,8 @@ async def run(
         "code_hash": code_hash(),
         "planner": planner,
         "budget_usd": budget,
-        "timeout_s": 120,
-        "concurrency_per_model": 2,
+        "timeout_s": TIMEOUT_S,
+        "concurrency_per_model": CALLS_AT_A_TIME,
         "retries": 0,
         "repairs": 0,
         "client_location": "Not independently verified in this run",
@@ -139,129 +246,15 @@ async def run(
         "policy": f"Frozen SGR v2. All failures stay in denominator. Any native Jev hybrid reuses the {planner} plan; attributed cost/latency includes it. No generated Jev findings/citations.",
         "jobs": [{"id": c["id"], "model": n, "arm": a} for c, n, a in jobs],
     }
-    write_json(root / "manifest.json", manifest)
-    write_json(root / "cases.json", cases)
-    (root / "source").mkdir()
-    for path in Path(__file__).parent.glob("*.py"):
-        (root / "source" / path.name).write_bytes(path.read_bytes())
-    plans = {c["id"]: asyncio.get_running_loop().create_future() for c in cases}
-    sems = {name: asyncio.Semaphore(2) for name in models}
-    accounting = {"charged_upper_or_reserved_usd": 0.0, "inflight_usd": 0.0, "requests": 0}
-    started = time.perf_counter()
+    _save_inputs(root, cases, manifest)
+    account, started = Budget(budget), time.perf_counter()
     async with httpx.AsyncClient() as client:
-        judges = {name: HTTPJudge(config, client, timeout=120) for name, config in models.items()}
-
-        async def call(case, name, stage, body, parser):
-            async with sems[name]:
-                reserve = reservation(models[name], body)
-                if (
-                    sum(accounting[k] for k in ("charged_upper_or_reserved_usd", "inflight_usd"))
-                    + reserve
-                    > budget
-                ):
-                    raise ValueError("budget_exhausted")
-                accounting["inflight_usd"] += reserve
-                record = await judges[name].request(body, parser)
-                _, upper = cost_bounds(record)
-                accounting["inflight_usd"] -= reserve
-                accounting["charged_upper_or_reserved_usd"] += (
-                    upper if upper is not None else reserve
-                )
-                accounting["requests"] += record["request_count"]
-                record.update(
-                    call_id=f"{name}:{case['id']}:{stage}",
-                    case_id=case["id"],
-                    model=name,
-                    stage=stage,
-                )
-                append(root / "calls.jsonl", record)
-                write_json(root / "ledger.json", accounting)
-                return record
-
-        async def generated(case, name, stage, record, views=None):
-            body, schema = stage_request(models[name], case["input"], stage, views)
-            call_record = await call(
-                case, name, stage, body, lambda raw: parse_stage(models[name], raw, schema)
-            )
-            record["calls"].append(call_record["call_id"])
-            if call_record["status"] != "ok":
-                raise ValueError(call_record["error"])
-            return call_record["parsed"]
-
-        async def job(case, name, arm):
-            record = {
-                "id": case["id"],
-                "model": name,
-                "arm": arm,
-                "calls": [],
-                "status": "error",
-                "prediction": None,
-            }
-            begin = time.perf_counter()
-            try:
-                if arm == "hybrid":
-                    plan = await plans[case["id"]]
-                    if plan is None:
-                        raise ValueError("upstream_planner_failed")
-                    record["calls"].append(plan["call_id"])
-                    record["checks"] = plan["checks"]
-                    views = materialize_checks(case["input"], plan["checks"])
-                    record["source_views"] = views
-                    native = native_case(case["input"], views)
-                elif models[name]["adapter"] == "jev":
-                    native = native_case(
-                        case["input"], detailed=models[name].get("detailed_prompt", False)
-                    )
-                else:
-                    native = None
-                if native is not None:
-                    c = await call(
-                        case,
-                        name,
-                        arm,
-                        request_body(models[name], native, "P"),
-                        lambda raw: parse_response(models[name], raw, native, "P"),
-                    )
-                    record["calls"].append(c["call_id"])
-                    if c["status"] != "ok":
-                        raise ValueError(c["error"])
-                    record["assessment"] = c["parsed"]
-                    labels = c["parsed"]["labels"]
-                    record["prediction"] = (
-                        labels["label"] if arm == "direct" else aggregate_native(labels)
-                    )
-                elif arm in ("direct", "direct_guided"):
-                    record["prediction"] = (await generated(case, name, arm, record))["label"]
-                else:
-                    checks = (await generated(case, name, "plan", record))["checks"]
-                    record["checks"] = checks
-                    views = materialize_checks(case["input"], checks)
-                    record["source_views"] = views
-                    if name == planner:
-                        plans[case["id"]].set_result(
-                            {"checks": checks, "call_id": record["calls"][0]}
-                        )
-                    assessment = await generated(case, name, "assess", record, views)
-                    record["assessment"] = assessment
-                    record["prediction"] = aggregate(case["input"], checks, assessment)
-                record["status"] = "ok"
-            except (ValueError, KeyError, TypeError, IndexError, jsonschema.ValidationError) as exc:
-                record["error"] = f"{type(exc).__name__}: {str(exc)[:600]}"
-            finally:
-                if name == planner and arm == "sgr" and not plans[case["id"]].done():
-                    plans[case["id"]].set_result(None)
-            record["wall_latency_with_queue_s"] = time.perf_counter() - begin
-            append(root / "records.jsonl", record)
-            print(
-                f"{name} {arm} {case['id']} {record['status']} {record['prediction']}", flush=True
-            )
-            return record
-
-        records = await asyncio.gather(*(job(c, n, a) for c, n, a in jobs))
+        live = LiveRun(root, cases, models, planner, account, client)
+        records = await asyncio.gather(*(live.evaluate(*job) for job in jobs))
     write_json(
         root / "completion.json",
         {
-            **accounting,
+            **account.state(),
             "records": len(records),
             "wall_s": time.perf_counter() - started,
             "finished_at": datetime.now(UTC).isoformat(),
@@ -270,93 +263,29 @@ async def run(
     return report(root)
 
 
-def report(root):
-    root = Path(root)
-    cases = json.loads((root / "cases.json").read_text())
-    manifest = json.loads((root / "manifest.json").read_text())
-    records = read_jsonl(root / "records.jsonl") if (root / "records.jsonl").exists() else []
-    calls = (
-        {c["call_id"]: c for c in read_jsonl(root / "calls.jsonl")}
-        if (root / "calls.jsonl").exists()
-        else {}
-    )
-    by_key = {(r["model"], r["arm"], r["id"]): r for r in records}
-    if len(by_key) != len(records):
-        raise ValueError("Duplicate evaluation record")
-    groups = [c["source_url"] for c in cases]
-    summary, scores, predictions = {}, {}, {}
-    for name, arm in sorted({(j["model"], j["arm"]) for j in manifest["jobs"]}):
-        key = f"{name}/{arm}"
-        rows = [
-            by_key.get(
-                (name, arm, c["id"]), {"status": "not_attempted", "prediction": None, "calls": []}
-            )
-            for c in cases
-        ]
-        scores[key] = [
-            int(r["status"] == "ok" and r["prediction"] == c["gold"])
-            for r, c in zip(rows, cases, strict=True)
-        ]
-        predictions[key] = [r["prediction"] for r in rows]
-        used = [calls[cid] for r in rows for cid in r["calls"]]
-        bounds = [cost_bounds(c) for c in used]
-        latency = [sum(calls[cid]["latency_s"] for cid in r["calls"]) for r in rows]
-        summary[key] = {
-            "correct": sum(scores[key]),
-            "n": len(cases),
-            "valid": sum(r["status"] == "ok" for r in rows),
-            "accuracy": cluster_mean_interval(scores[key], groups),
-            "attributed_requests": len(used),
-            "known_cost_lower_usd": sum(lo for lo, _ in bounds if lo is not None),
-            "known_cost_upper_usd": sum(hi for _, hi in bounds if hi is not None),
-            "unknown_cost_calls": sum(lo is None for lo, _ in bounds),
-            "median_service_latency_s": statistics.median(latency),
-            "p95_service_latency_s": sorted(latency)[
-                min(len(latency) - 1, int(0.95 * len(latency)))
-            ],
-            "by_channel": {
-                ch: {
-                    "correct": sum(
-                        s for s, c in zip(scores[key], cases, strict=True) if c["channel"] == ch
-                    ),
-                    "n": sum(c["channel"] == ch for c in cases),
-                }
-                for ch in sorted({c["channel"] for c in cases})
-            },
-        }
-    comparisons = {}
-    for a, b in combinations(summary, 2):
-        delta = [y - x for x, y in zip(scores[a], scores[b], strict=True)]
-        comparisons[a + " -> " + b] = {
-            **cluster_mean_interval(delta, groups),
-            "b_wins": sum(v == 1 for v in delta),
-            "a_wins": sum(v == -1 for v in delta),
-            "valid_prediction_disagreements": sum(
-                x is not None and y is not None and x != y
-                for x, y in zip(predictions[a], predictions[b], strict=True)
-            ),
-        }
-    value = {
-        "arms": summary,
-        "paired_comparisons": comparisons,
-        "unique_actual_requests": len(calls),
-        "missing_records": len(manifest["jobs"]) - len(records),
-        "note": "All failures incorrect; one page/table per case. Paired page bootstrap, 10000 resamples; exploratory unadjusted intervals. Service latency sums requests and excludes queues.",
+def canaries():
+    """Three claims about a table with two rows, for a first cheap test of the keys."""
+    table = {
+        "caption": "Staff",
+        "headers": ["name", "role"],
+        "rows": [["Ada", "assistant manager"], ["Ben", "manager"]],
     }
-    if any(key.endswith("/hybrid") for key in summary):
-        value["note"] += " Hybrid totals include shared planning; actual requests count it once."
-    write_json(root / "summary.json", value)
-    lines = [
-        "# TabFact direct / SGR comparison",
-        "",
-        value["note"],
-        "",
-        "| Model / mode | Correct | Valid | Cost USD bounds (known calls) | Unknown cost calls | Median service s |",
-        "|---|---:|---:|---:|---:|---:|",
+    claims = [
+        ("Ada is an assistant manager.", "ENTAILED"),
+        ("Ada is a manager.", "REFUTED"),
+        ("There are exactly two staff members.", "ENTAILED"),
     ]
-    for key, s in summary.items():
-        lines.append(
-            f"| {key} | {s['correct']}/{s['n']} | {s['valid']}/{s['n']} | {s['known_cost_lower_usd']:.4f}–{s['known_cost_upper_usd']:.4f} | {s['unknown_cost_calls']} | {s['median_service_latency_s']:.2f} |"
-        )
-    (root / "report.md").write_text("\n".join(lines) + "\n")
-    return value
+    return [
+        {
+            "id": f"canary:{i}",
+            "channel": "synthetic",
+            "gold": gold,
+            "source_url": f"synthetic:{i}",
+            "input": {**table, "claim": claim},
+        }
+        for i, (claim, gold) in enumerate(claims)
+    ]
+
+
+def load_cases(path):
+    return json.loads(Path(path).read_text())

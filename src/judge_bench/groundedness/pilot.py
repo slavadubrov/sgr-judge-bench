@@ -10,16 +10,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from judge_bench.core import SEED, digest, read_jsonl, write_json
-from judge_bench.report import report
-from judge_bench.runner import (
-    code_hash,
-    execute,
-    flat_record,
-    load_models,
-    load_records,
-    reserve_usd,
-)
+from ..core import SEED, code_hash, digest, load_models, read_jsonl, write_json
+from .report import report
+from .runner import execute, flat_record, load_records, reserve_usd
 
 
 def sanity(rows):
@@ -187,7 +180,7 @@ if __name__ == "__main__":
     parser.add_argument("--live", action="store_true", required=True)
     parser.add_argument("--out", default="runs/ragtruth-pilot-1h")
     parser.add_argument("--preflight", default="runs/preflight/admission.json")
-    parser.add_argument("--models", default="config/pilot.json")
+    parser.add_argument("--models", default="config/groundedness/pilot.json")
     parser.add_argument("--location", required=True)
     parser.add_argument("--prior-spend-usd", type=float, required=True)
     args = parser.parse_args()

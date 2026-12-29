@@ -90,6 +90,29 @@ def digest(value):
     return hashlib.sha256(dumps(value).encode()).hexdigest()
 
 
+def load_models(path):
+    """Model settings from a JSON file. An entry can extend another one."""
+    document = json.loads(Path(path).read_text())
+    models = {}
+    for name, entry in document["models"].items():
+        config = {**document["models"].get(entry.get("extends"), {}), **entry}
+        config.pop("extends", None)
+        models[name] = config
+    return models
+
+
+def source_files():
+    """The code of this package, by its path inside the package."""
+    root = Path(__file__).parent
+    return {str(p.relative_to(root)): p for p in sorted(root.rglob("*.py"))}
+
+
+def code_hash():
+    return digest(
+        {name: hashlib.sha256(p.read_bytes()).hexdigest() for name, p in source_files().items()}
+    )
+
+
 def read_jsonl(path):
     with Path(path).open() as f:
         return [json.loads(line) for line in f if line.strip()]
